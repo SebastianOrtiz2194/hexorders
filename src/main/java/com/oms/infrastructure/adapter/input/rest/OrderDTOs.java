@@ -1,10 +1,13 @@
 package com.oms.infrastructure.adapter.input.rest;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -12,6 +15,18 @@ import java.util.List;
  * These structures isolate the domain from infrastructure presentation concerns.
  */
 public class OrderDTOs {
+
+    /**
+     * ISO-8601 local date-time, always with three fraction digits. Without a fixed pattern the
+     * precision depends on the source: the JVM clock has nanoseconds, PostgreSQL microseconds.
+     */
+    private static final String DATE_TIME_PATTERN = "uuuu-MM-dd'T'HH:mm:ss.SSS";
+
+    // OpenAPI "date-time" requires a UTC offset (RFC 3339), which these values do not carry.
+    // Used together with implementation = String.class: with type = "string",
+    // springdoc 2.5.0 still documented these LocalDateTime fields as "date-time".
+    private static final String DATE_TIME_FORMAT = "date-time-local";
+    private static final String DATE_TIME_EXAMPLE = "2026-04-10T11:48:26.261";
 
     /**
      * Inbound Payload (Creation Request). Implements validations precisely at the 'boundary' 
@@ -47,8 +62,12 @@ public class OrderDTOs {
             List<OrderItemResponse> items,
             String status,
             BigDecimal totalAmount,
-            String createdAt,
-            String updatedAt
+            @JsonFormat(pattern = DATE_TIME_PATTERN)
+            @Schema(implementation = String.class, format = DATE_TIME_FORMAT, example = DATE_TIME_EXAMPLE)
+            LocalDateTime createdAt,
+            @JsonFormat(pattern = DATE_TIME_PATTERN)
+            @Schema(implementation = String.class, format = DATE_TIME_FORMAT, example = DATE_TIME_EXAMPLE)
+            LocalDateTime updatedAt
     ) {}
 
     public record OrderItemResponse(

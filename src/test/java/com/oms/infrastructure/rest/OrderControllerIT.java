@@ -26,6 +26,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -76,6 +77,9 @@ class OrderControllerIT {
 
     private static final String BASE_URL = "/api/v1/orders";
 
+    /** ISO-8601 local date-time, always with milliseconds: {@code 2026-04-10T11:48:26.261}. */
+    private static final String ISO_DATE_TIME_MILLIS = "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}";
+
     // ─── Factory Helpers ─────────────────────────────────────────────────────────
 
     private OrderDTOs.CreateOrderRequest buildValidCreateRequest() {
@@ -104,7 +108,9 @@ class OrderControllerIT {
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.totalAmount").value(199.99))
                 .andExpect(jsonPath("$.items").isArray())
-                .andExpect(jsonPath("$.items[0].productId").value("PROD-TEST-001"));
+                .andExpect(jsonPath("$.items[0].productId").value("PROD-TEST-001"))
+                .andExpect(jsonPath("$.createdAt").value(matchesPattern(ISO_DATE_TIME_MILLIS)))
+                .andExpect(jsonPath("$.updatedAt").value(matchesPattern(ISO_DATE_TIME_MILLIS)));
     }
 
     @Test
@@ -152,7 +158,9 @@ class OrderControllerIT {
         mockMvc.perform(get(BASE_URL + "/" + created.id()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(created.id()))
-                .andExpect(jsonPath("$.customerName").value("John Smith"));
+                .andExpect(jsonPath("$.customerName").value("John Smith"))
+                .andExpect(jsonPath("$.createdAt").value(matchesPattern(ISO_DATE_TIME_MILLIS)))
+                .andExpect(jsonPath("$.updatedAt").value(matchesPattern(ISO_DATE_TIME_MILLIS)));
     }
 
     @Test
@@ -345,5 +353,18 @@ class OrderControllerIT {
         
         mockMvc.perform(get("/swagger-ui.html"))
                 .andExpect(status().isFound()); // Expect redirect to swagger-ui/index.html
+    }
+
+    @Test
+    @WithAnonymousUser
+    @DisplayName("OpenAPI - order timestamps are documented as local date-times")
+    void openApi_documentsOrderTimestampsAsLocalDateTimes() throws Exception {
+        // "date-time" would promise a UTC offset (RFC 3339), and the API does not send one.
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.schemas.OrderResponse.properties.createdAt.type").value("string"))
+                .andExpect(jsonPath("$.components.schemas.OrderResponse.properties.createdAt.format").value("date-time-local"))
+                .andExpect(jsonPath("$.components.schemas.OrderResponse.properties.updatedAt.type").value("string"))
+                .andExpect(jsonPath("$.components.schemas.OrderResponse.properties.updatedAt.format").value("date-time-local"));
     }
 }

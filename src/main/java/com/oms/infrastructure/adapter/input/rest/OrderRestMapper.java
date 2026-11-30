@@ -25,8 +25,7 @@ public interface OrderRestMapper {
 
     OrderItem toDomainItem(OrderDTOs.OrderItemRequest request);
 
-    // During data retrieval translation, formatting rules can reliably be attached here.
-    // MapStruct handles LocalDateTime -> String bindings flawlessly by design.
+    // Timestamps stay typed here; OrderResponse declares how they are written as JSON.
     OrderDTOs.OrderResponse toResponseDto(Order order);
 
     OrderDTOs.OrderItemResponse toResponseItemDto(OrderItem item);

@@ -47,7 +47,8 @@ class OrderRestMapperTest {
     void shouldMapDomainToResponseDto() {
         // Arrange
         UUID id = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime createdAt = LocalDateTime.of(2026, 4, 10, 11, 48, 26, 261_000_000);
+        LocalDateTime updatedAt = createdAt.plusHours(1);
         OrderItem item = OrderItem.builder()
                 .productId("p1")
                 .productName("Item 1")
@@ -60,7 +61,8 @@ class OrderRestMapperTest {
                 .customerName("Bob")
                 .status(OrderStatus.CONFIRMED)
                 .totalAmount(new BigDecimal("10.00"))
-                .createdAt(now)
+                .createdAt(createdAt)
+                .updatedAt(updatedAt)
                 .items(List.of(item))
                 .build();
 
@@ -72,7 +74,8 @@ class OrderRestMapperTest {
         assertEquals("Bob", response.customerName());
         assertEquals("CONFIRMED", response.status());
         assertEquals(new BigDecimal("10.00"), response.totalAmount());
-        assertNotNull(response.createdAt());
+        assertEquals(createdAt, response.createdAt());
+        assertEquals(updatedAt, response.updatedAt());
         assertEquals(1, response.items().size());
     }
 }
