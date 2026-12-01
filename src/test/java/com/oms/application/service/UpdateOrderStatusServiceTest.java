@@ -96,4 +96,15 @@ class UpdateOrderStatusServiceTest {
         verify(orderRepository, never()).save(any());
         verify(orderCachePort, never()).evict(any());
     }
+
+    @Test
+    @DisplayName("updateStatus() never reads the cache: an order cached from Kafka has no version, so saving it would fail as a duplicate insert")
+    void shouldNotReadTheOrderFromTheCache() {
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(dummyOrder));
+        when(orderRepository.save(any(Order.class))).thenAnswer(i -> i.getArgument(0));
+
+        updateOrderStatusService.updateStatus(orderId, OrderStatus.CONFIRMED);
+
+        verify(orderCachePort, never()).findById(any());
+    }
 }
