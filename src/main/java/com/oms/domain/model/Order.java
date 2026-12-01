@@ -32,6 +32,12 @@ public class Order {
     private LocalDateTime updatedAt;
 
     /**
+     * Version of the stored order this instance was loaded from; null if it was never stored.
+     * The repository uses it to reject a save based on stale data.
+     */
+    private Long version;
+
+    /**
      * Domain Factory Method: Creates a new, fully validated and initialized Order aggregate root.
      * Enforces the DDD rule that an aggregate can never exist in an uninitialized or invalid state.
      *

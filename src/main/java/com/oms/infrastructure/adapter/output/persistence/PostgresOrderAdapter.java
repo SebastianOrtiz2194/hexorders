@@ -32,7 +32,9 @@ public class PostgresOrderAdapter implements OrderRepositoryPort {
      * Persists an Order into the relational database.
      *
      * @param order The rich domain model to save.
-     * @return The persisted Order as a domain model.
+     * @return The persisted Order as a domain model, with its new version.
+     * @throws org.springframework.dao.OptimisticLockingFailureException if the order was changed
+     *         in the database after this instance was loaded.
      */
     @Override
     @Transactional
@@ -40,8 +42,9 @@ public class PostgresOrderAdapter implements OrderRepositoryPort {
         // 1. Translate pure business model -> database entity layer (with automatic relationship mapping).
         OrderJpaEntity entity = mapper.toJpaEntity(order);
         
-        // 2. Execute relational database transaction via Spring and Hibernate.
-        OrderJpaEntity savedEntity = jpaRepository.save(entity);
+        // 2. Flush now: Hibernate only increments the version when it runs the UPDATE, and without
+        //    a flush that happens at commit, after the returned Order was already built.
+        OrderJpaEntity savedEntity = jpaRepository.saveAndFlush(entity);
         
         // 3. Translate the Data Access Object (DAO) back into an enriched Domain Entity.
         return mapper.toDomainModel(savedEntity);

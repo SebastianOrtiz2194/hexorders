@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -22,8 +23,15 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Integration Test — Persistence Layer.
@@ -106,6 +114,7 @@ class PostgresOrderAdapterIT {
         assertThat(saved.getTotalAmount()).isEqualByComparingTo(new BigDecimal("2599.98"));
         assertThat(saved.getItems()).hasSize(1);
         assertThat(saved.getItems().get(0).getProductId()).isEqualTo("PROD-001");
+        assertThat(saved.getVersion()).isZero();
     }
 
     @Test
@@ -163,5 +172,84 @@ class PostgresOrderAdapterIT {
 
         // Then
         assertThat(updated.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+    }
+
+    @Test
+    @DisplayName("save() returns the new version, so the returned order can be saved again")
+    void save_shouldReturnNewVersion() {
+        // Given
+        Order order = postgresOrderAdapter.save(buildSampleOrder());
+
+        // When
+        order.updateStatus(OrderStatus.CONFIRMED);
+        Order confirmed = postgresOrderAdapter.save(order);
+        confirmed.updateStatus(OrderStatus.SHIPPED);
+        Order shipped = postgresOrderAdapter.save(confirmed);
+
+        // Then
+        assertThat(confirmed.getVersion()).isEqualTo(1);
+        assertThat(shipped.getVersion()).isEqualTo(2);
+        assertThat(postgresOrderAdapter.findById(order.getId()).orElseThrow().getVersion()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("save() rejects an order that was updated after it was loaded")
+    void save_whenOrderIsStale_shouldRejectAndKeepFirstUpdate() {
+        // Given: two copies of the same order, loaded before either one is saved
+        UUID id = postgresOrderAdapter.save(buildSampleOrder()).getId();
+        Order firstCopy = postgresOrderAdapter.findById(id).orElseThrow();
+        Order staleCopy = postgresOrderAdapter.findById(id).orElseThrow();
+        firstCopy.updateStatus(OrderStatus.CANCELLED);
+        staleCopy.updateStatus(OrderStatus.CONFIRMED);
+
+        // When
+        postgresOrderAdapter.save(firstCopy);
+
+        // Then: the second save is rejected instead of bringing a cancelled order back
+        assertThatThrownBy(() -> postgresOrderAdapter.save(staleCopy))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+
+        Order stored = postgresOrderAdapter.findById(id).orElseThrow();
+        assertThat(stored.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(stored.getItems()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("save() lets exactly one of two simultaneous updates through")
+    void save_whenTwoUpdatesRunAtTheSameTime_shouldAcceptOnlyOne() throws Exception {
+        // Given: both threads hold a loaded copy before either one saves
+        UUID id = postgresOrderAdapter.save(buildSampleOrder()).getId();
+        CyclicBarrier bothLoaded = new CyclicBarrier(2);
+
+        // When
+        Future<OrderStatus> confirm;
+        Future<OrderStatus> cancel;
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            confirm = executor.submit(updateAfterBarrier(id, OrderStatus.CONFIRMED, bothLoaded));
+            cancel = executor.submit(updateAfterBarrier(id, OrderStatus.CANCELLED, bothLoaded));
+        }
+
+        // Then: one update won, the other reports the conflict, and the stored order is the winner's
+        List<Future<OrderStatus>> updates = List.of(confirm, cancel);
+        List<Future<OrderStatus>> won = updates.stream()
+                .filter(update -> update.state() == Future.State.SUCCESS).toList();
+        List<Future<OrderStatus>> lost = updates.stream()
+                .filter(update -> update.state() == Future.State.FAILED).toList();
+        assertThat(won).hasSize(1);
+        assertThat(lost).hasSize(1);
+        assertThat(lost.get(0).exceptionNow()).isInstanceOf(OptimisticLockingFailureException.class);
+
+        Order stored = postgresOrderAdapter.findById(id).orElseThrow();
+        assertThat(stored.getStatus()).isEqualTo(won.get(0).resultNow());
+        assertThat(stored.getItems()).hasSize(1);
+    }
+
+    private Callable<OrderStatus> updateAfterBarrier(UUID id, OrderStatus newStatus, CyclicBarrier barrier) {
+        return () -> {
+            Order order = postgresOrderAdapter.findById(id).orElseThrow();
+            order.updateStatus(newStatus);
+            barrier.await(10, TimeUnit.SECONDS);
+            return postgresOrderAdapter.save(order).getStatus();
+        };
     }
 }

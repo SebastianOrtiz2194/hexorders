@@ -32,6 +32,7 @@ class OrderPersistenceMapperTest {
                 .customerName("Alice")
                 .status(OrderStatus.PENDING)
                 .totalAmount(BigDecimal.TEN)
+                .version(3L)
                 .items(List.of(item))
                 .build();
 
@@ -42,6 +43,7 @@ class OrderPersistenceMapperTest {
         assertEquals(id, entity.getId());
         assertEquals("Alice", entity.getCustomerName());
         assertEquals("PENDING", entity.getStatus());
+        assertEquals(3L, entity.getVersion());
         assertEquals(1, entity.getItems().size());
         assertEquals(entity, entity.getItems().get(0).getOrder()); // Bi-directional entity link verification
     }
@@ -64,6 +66,7 @@ class OrderPersistenceMapperTest {
                 .status("CONFIRMED")
                 .totalAmount(new BigDecimal("15.00"))
                 .createdAt(now)
+                .version(5L)
                 .items(List.of(itemEntity))
                 .build();
 
@@ -76,6 +79,7 @@ class OrderPersistenceMapperTest {
         assertEquals(OrderStatus.CONFIRMED, domain.getStatus());
         assertEquals(new BigDecimal("15.00"), domain.getTotalAmount());
         assertEquals(now, domain.getCreatedAt());
+        assertEquals(5L, domain.getVersion());
         assertEquals(1, domain.getItems().size());
         assertEquals("p2", domain.getItems().get(0).getProductId());
     }
