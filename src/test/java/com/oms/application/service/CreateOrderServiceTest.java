@@ -3,11 +3,13 @@ package com.oms.application.service;
 import com.oms.application.port.output.OrderEventPublisherPort;
 import com.oms.application.port.output.OrderRepositoryPort;
 import com.oms.domain.event.OrderCreatedEvent;
+import com.oms.domain.exception.InvalidOrderException;
 import com.oms.domain.model.Order;
 import com.oms.domain.model.OrderItem;
 import com.oms.domain.model.OrderStatus;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -16,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -67,5 +70,20 @@ class CreateOrderServiceTest {
 
         // Assert: Interaction with the event publisher.
         verify(eventPublisher, times(1)).publish(any(OrderCreatedEvent.class));
+    }
+
+    @Test
+    @DisplayName("createOrder() validates the order even when it already has an id and a status")
+    void shouldRejectInvalidOrderThatAlreadyHasIdAndStatus() {
+        Order invalid = Order.builder()
+                .id(UUID.randomUUID())
+                .status(OrderStatus.DELIVERED)
+                .customerName(" ")
+                .items(List.of())
+                .build();
+
+        assertThrows(InvalidOrderException.class, () -> createOrderService.createOrder(invalid));
+
+        verify(orderRepository, never()).save(any());
     }
 }
