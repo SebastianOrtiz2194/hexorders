@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.oms.application.port.output.OrderCachePort;
 import com.oms.application.port.output.OrderEventPublisherPort;
 import com.oms.infrastructure.adapter.input.rest.OrderDTOs;
+import com.oms.infrastructure.adapter.output.persistence.PostgresOrderAdapter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +12,7 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -25,8 +27,14 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.mockito.Mockito.doAnswer;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -68,6 +76,10 @@ class OrderControllerIT {
     /** Mocked Kafka publisher to avoid broker interaction overhead. */
     @MockBean
     private OrderEventPublisherPort orderEventPublisherPort;
+
+    /** Real adapter, spied so a test can run code between the read and the write of an update. */
+    @SpyBean
+    private PostgresOrderAdapter postgresOrderAdapter;
 
     @Autowired
     private MockMvc mockMvc;
@@ -327,6 +339,47 @@ class OrderControllerIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(badRequest)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("PATCH /orders/{id}/status - 409 Conflict when another request updates the order first")
+    void updateStatus_whenOrderChangesDuringUpdate_returns409() throws Exception {
+        // Given: Seed the database with a test order.
+        MvcResult createResult = mockMvc.perform(post(BASE_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(buildValidCreateRequest())))
+                .andReturn();
+        OrderDTOs.OrderResponse created = objectMapper.readValue(
+                createResult.getResponse().getContentAsString(), OrderDTOs.OrderResponse.class);
+        String statusUrl = BASE_URL + "/" + created.id() + "/status";
+
+        // And: Right after the first request reads the order, a second request cancels it. It runs on its
+        // own thread because both would share one Hibernate session (open-in-view) on the same thread.
+        doAnswer(invocation -> {
+            Object loaded = invocation.callRealMethod();
+            FutureTask<Integer> cancel = new FutureTask<>(() -> mockMvc.perform(patch(statusUrl)
+                            .with(user("admin").roles("ADMIN"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(new OrderDTOs.UpdateStatusRequest("CANCELLED"))))
+                    .andReturn().getResponse().getStatus());
+            new Thread(cancel).start();
+            assertThat(cancel.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+            return loaded;
+        }).doCallRealMethod().when(postgresOrderAdapter).findById(UUID.fromString(created.id()));
+
+        // When / Then: The first request is told about the conflict, without Hibernate details.
+        mockMvc.perform(patch(statusUrl)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new OrderDTOs.UpdateStatusRequest("CONFIRMED"))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value(
+                        "The order was changed by another request. Fetch it again and retry."));
+
+        // And: The update that finished first is the one stored.
+        mockMvc.perform(get(BASE_URL + "/" + created.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
     }
 
     // ─── SECURITY VERIFICATION ───────────────────────────────────────────────────

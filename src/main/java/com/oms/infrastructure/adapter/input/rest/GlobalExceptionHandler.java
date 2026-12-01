@@ -4,6 +4,7 @@ import com.oms.domain.exception.InvalidOrderException;
 import com.oms.domain.exception.OrderNotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -34,6 +35,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidOrderException.class)
     public ResponseEntity<Map<String, Object>> handleInvalidOrder(InvalidOrderException ex) {
         return buildErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    // Handles an update based on an order that another request changed in the meantime.
+    // Spring translates the JPA and Hibernate versions of this exception into this one.
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, Object>> handleOptimisticLock(OptimisticLockingFailureException ex) {
+        return buildErrorResponse(HttpStatus.CONFLICT,
+                "The order was changed by another request. Fetch it again and retry.");
     }
 
     // Handles validation errors originating from Input DTO constraints (@Valid)
