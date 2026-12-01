@@ -125,6 +125,7 @@ curl -X PATCH http://localhost:8080/api/v1/orders/{UUID}/status \
 -H "Content-Type: application/json" \
 -d '{"status": "CONFIRMED"}'
 ```
+If another request changes the order while this one is being processed, the API returns **409 Conflict** and leaves the order as the other request left it (optimistic locking on a `version` column). Fetch the order again and retry.
 
 ---
 

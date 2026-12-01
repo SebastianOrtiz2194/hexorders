@@ -15,6 +15,7 @@ import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -76,6 +77,24 @@ class GlobalExceptionHandlerTest {
 
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
             assertThat(bodyOf(response)).containsEntry("message", "Invalid status transition from PENDING to SHIPPED");
+        }
+    }
+
+    @Nested
+    @DisplayName("Concurrency failures")
+    class ConcurrencyFailures {
+
+        @Test
+        @DisplayName("Optimistic locking failure maps to 409 without exposing entity details")
+        void optimisticLock_mapsTo409_withoutLeakingInternals() {
+            UUID orderId = UUID.randomUUID();
+            ResponseEntity<Map<String, Object>> response = handler.handleOptimisticLock(
+                    new ObjectOptimisticLockingFailureException("com.oms.OrderJpaEntity", orderId));
+
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(bodyOf(response)).containsEntry("status", 409);
+            assertThat(bodyOf(response)).containsEntry("message",
+                    "The order was changed by another request. Fetch it again and retry.");
         }
     }
 
