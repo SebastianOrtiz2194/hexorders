@@ -6,7 +6,7 @@
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
     <version>3.2.4</version>
-    <relativePath/> <!-- lookup parent from repository -->
+    <relativePath/>
   </parent>
   
   <groupId>com.oms</groupId>
@@ -17,18 +17,11 @@
 
   <properties>
     <java.version>21</java.version>
-    <!-- MapStruct for converting between Clean Layers and JPA/DTOs -->
     <org.mapstruct.version>1.5.5.Final</org.mapstruct.version>
-    <!-- Overrides the Spring Boot-managed Testcontainers version: 1.19.7 forces
-         Docker API 1.32, which recent Docker Desktop engines (>= 4.40) reject
-         with HTTP 400. Newer versions negotiate API 1.44 with a 1.32 fallback. -->
-    <testcontainers.version>1.21.3</testcontainers.version>
+    <testcontainers.version>1.21.4</testcontainers.version>
   </properties>
 
   <dependencies>
-    <!-- ============================================== -->
-    <!-- WEB & REST ADAPTERS                          -->
-    <!-- ============================================== -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
@@ -38,9 +31,6 @@
       <artifactId>spring-boot-starter-validation</artifactId>
     </dependency>
 
-    <!-- ============================================== -->
-    <!-- PERSISTENCE (POSTGRESQL & JPA)               -->
-    <!-- ============================================== -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-data-jpa</artifactId>
@@ -55,14 +45,10 @@
       <artifactId>flyway-core</artifactId>
     </dependency>
 
-    <!-- ============================================== -->
-    <!-- CACHE (REDIS)                                  -->
-    <!-- ============================================== -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-data-redis</artifactId>
     </dependency>
-    <!-- Dependency to use Jackson as the JSON serializer in Redis -->
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
@@ -72,17 +58,11 @@
       <artifactId>jackson-datatype-jsr310</artifactId>
     </dependency>
 
-    <!-- ============================================== -->
-    <!-- MESSAGING (KAFKA)                            -->
-    <!-- ============================================== -->
     <dependency>
       <groupId>org.springframework.kafka</groupId>
       <artifactId>spring-kafka</artifactId>
     </dependency>
 
-    <!-- ============================================== -->
-    <!-- OBSERVABILITY & CONFIG (ACTUATOR & DEVTOOLS) -->
-    <!-- ============================================== -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
@@ -94,40 +74,27 @@
       <optional>true</optional>
     </dependency>
 
-    <!-- ============================================== -->
-    <!-- SECURITY (JWT / OAUTH2 RESOURCE SERVER)      -->
-    <!-- ============================================== -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-security</artifactId>
     </dependency>
-    <!-- OAuth2 Resource Server: Nimbus JOSE JWT decoder (validation) and encoder (issuance) -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
     </dependency>
 
-    <!-- ============================================== -->
-    <!-- MAPPERS (DTO <-> DOMAIN <-> JPA)             -->
-    <!-- ============================================== -->
     <dependency>
       <groupId>org.mapstruct</groupId>
       <artifactId>mapstruct</artifactId>
       <version>${org.mapstruct.version}</version>
     </dependency>
 
-    <!-- ============================================== -->
-    <!-- UTILS & LOMBOK                               -->
-    <!-- ============================================== -->
     <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
       <optional>true</optional>
     </dependency>
 
-    <!-- ============================================== -->
-    <!-- TESTING                                      -->
-    <!-- ============================================== -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
@@ -164,9 +131,6 @@
       <scope>test</scope>
     </dependency>
 
-    <!-- ============================================== -->
-    <!-- OBSERVABILITY & TRACING (MICROMETER & ZIPKIN)  -->
-    <!-- ============================================== -->
     <dependency>
       <groupId>io.micrometer</groupId>
       <artifactId>micrometer-tracing-bridge-otel</artifactId>
@@ -181,9 +145,6 @@
       <scope>runtime</scope>
     </dependency>
 
-    <!-- ============================================== -->
-    <!-- API DOCUMENTATION (SWAGGER/OPENAPI)          -->
-    <!-- ============================================== -->
     <dependency>
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
@@ -193,7 +154,6 @@
 
   <build>
     <plugins>
-      <!-- Compiler Plugin config to use MapStruct with Lombok -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
@@ -206,13 +166,11 @@
               <artifactId>lombok</artifactId>
               <version>${lombok.version}</version>
             </path>
-            <!-- MapStruct processor -->
             <path>
               <groupId>org.mapstruct</groupId>
               <artifactId>mapstruct-processor</artifactId>
               <version>${org.mapstruct.version}</version>
             </path>
-            <!-- Binding for MapStruct and Lombok conflict resolution -->
             <path>
               <groupId>org.projectlombok</groupId>
               <artifactId>lombok-mapstruct-binding</artifactId>
@@ -222,7 +180,6 @@
         </configuration>
       </plugin>
       
-      <!-- JaCoCo for Code Coverage -->
       <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
@@ -268,34 +225,11 @@
         </executions>
       </plugin>
 
-      <!-- Failsafe: runs *IT integration tests (Testcontainers) during the
-           integration-test and verify phases. Without this declaration the
-           ITs are silently skipped because the plugin only lives in the
-           parent's pluginManagement section. -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
-        <version>3.1.2</version>
-        <executions>
-          <execution>
-            <goals>
-              <goal>integration-test</goal>
-              <goal>verify</goal>
-            </goals>
-          </execution>
-        </executions>
-        <configuration>
-          <!-- Testcontainers defaults to Docker API 1.32 when no version is
-               detected, which recent Docker Desktop engines (>= 4.40,
-               MinAPIVersion 1.40) reject with HTTP 400. Pinning a modern
-               API version keeps the ITs working on Windows and CI alike. -->
-          <systemPropertyVariables>
-            <api.version>1.41</api.version>
-          </systemPropertyVariables>
-        </configuration>
       </plugin>
 
-      <!-- Spring Boot Build plugin -->
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
