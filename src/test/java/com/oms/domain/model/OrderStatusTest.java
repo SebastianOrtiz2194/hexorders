@@ -6,10 +6,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Unit tests for OrderStatus enum logic.
- * Validates the state machine transitions defined in the canTransitionTo method.
- */
 @DisplayName("OrderStatus — State Machine Logic Tests")
 class OrderStatusTest {
 
@@ -49,13 +45,11 @@ class OrderStatusTest {
     @Test
     @DisplayName("Transitions originating from terminal states (DELIVERED, CANCELLED)")
     void testTransitionsFromDeliveredAndCancelled() {
-        // DELIVERED is a terminal state.
         assertFalse(OrderStatus.DELIVERED.canTransitionTo(OrderStatus.PENDING));
         assertFalse(OrderStatus.DELIVERED.canTransitionTo(OrderStatus.CONFIRMED));
         assertFalse(OrderStatus.DELIVERED.canTransitionTo(OrderStatus.SHIPPED));
         assertFalse(OrderStatus.DELIVERED.canTransitionTo(OrderStatus.CANCELLED));
 
-        // CANCELLED is a terminal state.
         assertFalse(OrderStatus.CANCELLED.canTransitionTo(OrderStatus.PENDING));
         assertFalse(OrderStatus.CANCELLED.canTransitionTo(OrderStatus.CONFIRMED));
         assertFalse(OrderStatus.CANCELLED.canTransitionTo(OrderStatus.SHIPPED));
