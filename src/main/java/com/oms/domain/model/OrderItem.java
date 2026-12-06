@@ -7,11 +7,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 
-/**
- * Value Object 'OrderItem'.
- * Represents a single line item within an order. As a Value Object, it does not 
- * inherently require its own unique domain identity.
- */
 @Getter
 @Builder
 @NoArgsConstructor
@@ -23,13 +18,6 @@ public class OrderItem {
     private Integer quantity;
     private BigDecimal unitPrice;
 
-    /**
-     * Self-validation of the Value Object's invariants.
-     * The Order aggregate invokes this during {@link Order#validateAndInitialize()}
-     * so that invalid line items fail fast instead of corrupting totals.
-     *
-     * @throws InvalidOrderException if any invariant is violated.
-     */
     public void validate() {
         if (productId == null || productId.trim().isEmpty()) {
             throw new InvalidOrderException("Product ID cannot be blank");
@@ -42,14 +30,6 @@ public class OrderItem {
         }
     }
 
-    /**
-     * Dynamically computes the total price for this specific item (unit price * quantity).
-     * Assumes the item was previously validated; computing a subtotal on an
-     * unvalidated item is a programming error and fails loudly instead of
-     * silently returning zero.
-     *
-     * @return The calculated subtotal as a BigDecimal.
-     */
     public BigDecimal calculateSubtotal() {
         if (unitPrice == null || quantity == null) {
             throw new IllegalStateException("Cannot calculate subtotal for an unvalidated item");
