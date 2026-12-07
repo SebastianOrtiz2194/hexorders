@@ -2,14 +2,14 @@
 
 [![CI](https://github.com/SebastianOrtiz2194/hexorders/actions/workflows/ci.yml/badge.svg)](https://github.com/SebastianOrtiz2194/hexorders/actions/workflows/ci.yml)
 
-An order management service in **Java 21** and **Spring Boot 3**, structured with **Hexagonal Architecture (Ports and Adapters)**. The domain is plain Java; PostgreSQL, Redis and Kafka sit behind ports.
+An order management service in **Java 21** and **Spring Boot 3**, structured with **Hexagonal Architecture (Ports and Adapters)** and **Domain-Driven Design**. The domain is plain Java; PostgreSQL, Redis and Kafka sit behind ports.
 
 ---
 
 ## Architecture Design
 
 The system enforces a strict separation of concerns to maximize maintainability and testability:
-- **Core Domain (`com.oms.domain`)**: Contains the pure business rules (`Order`, `OrderItem`). It is framework-agnostic and relies entirely on pure Java.
+- **Core Domain (`com.oms.domain`)**: Contains the pure business rules (`Order`, `OrderItem`). `Order` is the aggregate root and protects its own rules: `Order.create` rejects an order without a customer name or items and computes the total, while `updateStatus` only accepts the transitions defined in `OrderStatus`. It is framework-agnostic and relies entirely on pure Java.
 - **Use Cases & Ports (`com.oms.application`)**: The orchestration layer. Defines the interfaces (Contracts) specifying input requirements (REST Use Cases) and output necessities (Database, Cache, Messaging).
 - **Infrastructure Adapters (`com.oms.infrastructure`)**: Pluggable technical modules. Relational storage via Spring Data JPA, caching via Redis, and asynchronous event distribution via Apache Kafka.
 
@@ -142,6 +142,12 @@ The system is instrumented for advanced, production-ready observability using **
 ---
 
 ## Validation & Testing Tools
+### Automated Tests
+Run every test with `./mvnw verify`. CI runs the same build on every push and pull request to `main`.
+- **Unit tests** cover the domain model, the application services, the Kafka consumer, the REST mappers, error handling and JWT authentication. They do not need Docker.
+- **Integration tests** (`*IT`) start a real PostgreSQL 16 container with **Testcontainers**. They check the Flyway migrations, the persistence adapter and the REST API through MockMvc. Redis and Kafka are mocked in these tests, so Docker is the only requirement.
+- **Coverage:** JaCoCo fails the build when line coverage of the domain and application packages drops below 70%.
+
 ### Postman Collection
 A thoroughly documented Postman collection is anchored within the repository to streamline E2E testing workflows.
 - **File Locator:** `oms_postman_collection.json`
