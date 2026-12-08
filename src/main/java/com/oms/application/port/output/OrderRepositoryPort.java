@@ -16,5 +16,6 @@ import java.util.UUID;
 public interface OrderRepositoryPort {
     Order save(Order order);
     Optional<Order> findById(UUID id);
-    PagedResult<Order> findAll(int page, int size, OrderStatus status);
+    PagedResult<Order> findAll(int page, int size);
+    PagedResult<Order> findByStatus(int page, int size, OrderStatus status);
 }

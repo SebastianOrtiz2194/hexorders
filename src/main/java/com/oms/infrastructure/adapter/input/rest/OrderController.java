@@ -74,8 +74,9 @@ public class OrderController {
             @Max(value = 100, message = "Size cannot exceed 100") int size,
             @RequestParam(required = false) String status) {
         
-        OrderStatus statusFilter = status != null ? parseStatus(status) : null;
-        PagedResult<Order> pagedResult = getOrderUseCase.getAllOrders(page, size, statusFilter);
+        PagedResult<Order> pagedResult = status == null
+                ? getOrderUseCase.getAllOrders(page, size)
+                : getOrderUseCase.getOrdersByStatus(page, size, parseStatus(status));
         
         List<OrderDTOs.OrderResponse> content = pagedResult.content().stream()
                 .map(mapper::toResponseDto)

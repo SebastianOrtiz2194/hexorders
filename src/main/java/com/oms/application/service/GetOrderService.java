@@ -30,7 +30,12 @@ public class GetOrderService implements GetOrderUseCase {
     }
 
     @Override
-    public PagedResult<Order> getAllOrders(int page, int size, OrderStatus status) {
-        return orderRepository.findAll(page, size, status);
+    public PagedResult<Order> getAllOrders(int page, int size) {
+        return orderRepository.findAll(page, size);
+    }
+
+    @Override
+    public PagedResult<Order> getOrdersByStatus(int page, int size, OrderStatus status) {
+        return orderRepository.findByStatus(page, size, status);
     }
 }

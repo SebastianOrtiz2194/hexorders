@@ -8,5 +8,6 @@ import java.util.UUID;
 
 public interface GetOrderUseCase {
     Order getOrderById(UUID id);
-    PagedResult<Order> getAllOrders(int page, int size, OrderStatus status);
+    PagedResult<Order> getAllOrders(int page, int size);
+    PagedResult<Order> getOrdersByStatus(int page, int size, OrderStatus status);
 }

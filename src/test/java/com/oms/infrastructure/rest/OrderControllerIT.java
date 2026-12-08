@@ -32,7 +32,11 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -255,6 +259,40 @@ class OrderControllerIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(second.id()))
                 .andExpect(jsonPath("$.content[1].id").value(first.id()));
+    }
+
+    @Test
+    @DisplayName("GET /orders?status - 200 OK returns only orders in that status")
+    void getAllOrders_withStatus_returnsOnlyMatchingOrders() throws Exception {
+        OrderDTOs.OrderResponse pending = createOrder();
+        OrderDTOs.OrderResponse confirmed = createOrder();
+        mockMvc.perform(patch(BASE_URL + "/" + confirmed.id() + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new OrderDTOs.UpdateStatusRequest("CONFIRMED"))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get(BASE_URL).param("status", "confirmed").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].status", everyItem(equalTo("CONFIRMED"))))
+                .andExpect(jsonPath("$.content[*].id", hasItem(confirmed.id())))
+                .andExpect(jsonPath("$.content[*].id", not(hasItem(pending.id()))));
+    }
+
+    @Test
+    @DisplayName("GET /orders?status - 400 Bad Request for an unknown status")
+    void getAllOrders_withUnknownStatus_returns400() throws Exception {
+        mockMvc.perform(get(BASE_URL).param("status", "bogus"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid status value: bogus"));
+    }
+
+    private OrderDTOs.OrderResponse createOrder() throws Exception {
+        MvcResult result = mockMvc.perform(post(BASE_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(buildValidCreateRequest())))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readValue(result.getResponse().getContentAsString(), OrderDTOs.OrderResponse.class);
     }
 
     // ─── PATCH /api/v1/orders/{id}/status ────────────────────────────────────────

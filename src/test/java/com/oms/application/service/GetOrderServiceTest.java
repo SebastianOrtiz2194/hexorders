@@ -19,6 +19,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 /**
@@ -110,14 +111,25 @@ class GetOrderServiceTest {
         // Arrange
         List<Order> orders = List.of(dummyOrder);
         PagedResult<Order> pagedResult = new PagedResult<>(orders, 0, 20, 1, 1);
-        when(orderRepository.findAll(0, 20, null)).thenReturn(pagedResult);
+        when(orderRepository.findAll(0, 20)).thenReturn(pagedResult);
 
         // Act
-        PagedResult<Order> result = getOrderService.getAllOrders(0, 20, null);
+        PagedResult<Order> result = getOrderService.getAllOrders(0, 20);
 
         // Assert
         assertEquals(1, result.content().size());
         assertEquals(dummyOrder, result.content().get(0));
-        verify(orderRepository, times(1)).findAll(0, 20, null);
+        verify(orderRepository, times(1)).findAll(0, 20);
+    }
+
+    @Test
+    void shouldReturnOrdersByStatusFromRepo() {
+        PagedResult<Order> pagedResult = new PagedResult<>(List.of(dummyOrder), 0, 20, 1, 1);
+        when(orderRepository.findByStatus(0, 20, OrderStatus.PENDING)).thenReturn(pagedResult);
+
+        PagedResult<Order> result = getOrderService.getOrdersByStatus(0, 20, OrderStatus.PENDING);
+
+        assertEquals(pagedResult, result);
+        verify(orderRepository, never()).findAll(anyInt(), anyInt());
     }
 }

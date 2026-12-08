@@ -12,7 +12,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -62,30 +61,23 @@ public class PostgresOrderAdapter implements OrderRepositoryPort {
         return jpaRepository.findById(id).map(mapper::toDomainModel);
     }
 
-    /**
-     * Retrieves all orders with pagination and optional filtering by status.
-     *
-     * @param page   Zero-indexed page number.
-     * @param size   Number of elements per page.
-     * @param status Optional status filter.
-     * @return A PagedResult containing the domain models and metadata.
-     */
     @Override
-    public PagedResult<Order> findAll(int page, int size, OrderStatus status) {
-        // Deterministic ordering: newest orders first, regardless of status filter.
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<OrderJpaEntity> entityPage;
-        
-        if (status != null) {
-            entityPage = jpaRepository.findByStatus(status.name(), pageable);
-        } else {
-            entityPage = jpaRepository.findAll(pageable);
-        }
+    public PagedResult<Order> findAll(int page, int size) {
+        return toPagedResult(jpaRepository.findAll(newestFirst(page, size)));
+    }
 
-        List<Order> content = mapper.toDomainList(entityPage.getContent());
-        
+    @Override
+    public PagedResult<Order> findByStatus(int page, int size, OrderStatus status) {
+        return toPagedResult(jpaRepository.findByStatus(status.name(), newestFirst(page, size)));
+    }
+
+    private static Pageable newestFirst(int page, int size) {
+        return PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private PagedResult<Order> toPagedResult(Page<OrderJpaEntity> entityPage) {
         return new PagedResult<>(
-                content,
+                mapper.toDomainList(entityPage.getContent()),
                 entityPage.getNumber(),
                 entityPage.getSize(),
                 entityPage.getTotalElements(),

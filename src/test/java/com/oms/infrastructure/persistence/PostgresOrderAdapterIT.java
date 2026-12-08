@@ -153,11 +153,32 @@ class PostgresOrderAdapterIT {
         postgresOrderAdapter.save(buildSampleOrder());
 
         // When
-        var result = postgresOrderAdapter.findAll(0, 20, null);
+        var result = postgresOrderAdapter.findAll(0, 20);
 
         // Then
         assertThat(result.content()).hasSizeGreaterThanOrEqualTo(2);
         assertThat(result.totalElements()).isGreaterThanOrEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("findByStatus() returns only orders in that status, newest first")
+    void findByStatus_shouldReturnOnlyMatchingOrdersNewestFirst() throws Exception {
+        Order pending = postgresOrderAdapter.save(buildSampleOrder());
+        Order olderConfirmed = confirm(postgresOrderAdapter.save(buildSampleOrder()));
+        Thread.sleep(10);
+        Order newerConfirmed = confirm(postgresOrderAdapter.save(buildSampleOrder()));
+
+        var result = postgresOrderAdapter.findByStatus(0, 100, OrderStatus.CONFIRMED);
+
+        assertThat(result.content()).extracting(Order::getStatus).containsOnly(OrderStatus.CONFIRMED);
+        assertThat(result.content()).extracting(Order::getId)
+                .doesNotContain(pending.getId())
+                .containsSubsequence(newerConfirmed.getId(), olderConfirmed.getId());
+    }
+
+    private Order confirm(Order order) {
+        order.updateStatus(OrderStatus.CONFIRMED);
+        return postgresOrderAdapter.save(order);
     }
 
     @Test
