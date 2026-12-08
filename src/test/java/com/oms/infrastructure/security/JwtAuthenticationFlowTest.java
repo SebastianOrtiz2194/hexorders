@@ -24,7 +24,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -124,7 +123,7 @@ class JwtAuthenticationFlowTest {
     void protectedEndpoint_withIssuedToken_returns200() throws Exception {
         // Given: a token obtained from the real issuance endpoint.
         String token = obtainAccessToken("admin", "admin123");
-        when(getOrderUseCase.getAllOrders(anyInt(), anyInt(), isNull()))
+        when(getOrderUseCase.getAllOrders(anyInt(), anyInt()))
                 .thenReturn(new PagedResult<Order>(List.of(), 0, 20, 0L, 0));
 
         // When / Then: the resource server validates the Bearer token and serves the request.
