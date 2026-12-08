@@ -116,7 +116,31 @@ Retrieves a specific order. Implements the _Cache-Aside_ pattern. It attempts to
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/orders/{UUID}
 ```
 
-### 3. Update Order Status
+### 3. List Orders
+Returns orders one page at a time, newest first. Add `status` to get only the orders in that status.
+**Request:**
+```bash
+curl -H "Authorization: Bearer $TOKEN" "http://localhost:8080/api/v1/orders?page=0&size=20&status=CONFIRMED"
+```
+| Parameter | Default | Allowed values |
+|---|---|---|
+| `page` | `0` | Zero-based page number, `0` or greater |
+| `size` | `20` | `1` to `100` |
+| `status` | none (all orders) | `PENDING`, `CONFIRMED`, `SHIPPED`, `DELIVERED` or `CANCELLED`, in any letter case |
+
+Any other value returns **400 Bad Request**.
+
+**Expected Response (200 OK):**
+```json
+{
+  "content": [...],
+  "currentPage": 0,
+  "totalPages": 1,
+  "totalElements": 1
+}
+```
+
+### 4. Update Order Status
 Mutates an order's lifecycle utilizing the domain's strict logical state machine.
 **Request:**
 ```bash
