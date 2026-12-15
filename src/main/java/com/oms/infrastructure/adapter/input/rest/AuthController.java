@@ -15,11 +15,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Input Adapter: The Authentication Controller. Exchanges verified user credentials
- * for a signed JWT access token, which clients then present as a Bearer token
- * on all protected endpoints.
- */
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -36,11 +31,11 @@ public class AuthController {
             @ApiResponse(responseCode = "400", description = "Invalid request payload"),
             @ApiResponse(responseCode = "401", description = "Invalid username or password")
     })
-    public AuthDTOs.TokenResponse issueToken(@Valid @RequestBody AuthDTOs.TokenRequest request) {
+    public AuthDTOs.OAuth2TokenResponse issueToken(@Valid @RequestBody AuthDTOs.TokenRequest request) {
         Authentication authentication = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(request.username(), request.password()));
 
         String token = jwtTokenService.generateToken(authentication);
-        return new AuthDTOs.TokenResponse(token, "Bearer", jwtTokenService.getTimeToLiveSeconds());
+        return new AuthDTOs.OAuth2TokenResponse(token, "Bearer", jwtTokenService.getTimeToLiveSeconds());
     }
 }
