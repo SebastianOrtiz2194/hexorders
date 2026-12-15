@@ -10,16 +10,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * Data Transfer Objects (DTOs) specifically tailored for REST requests and responses.
- * These structures isolate the domain from infrastructure presentation concerns.
- */
 public class OrderDTOs {
 
-    /**
-     * ISO-8601 local date-time, always with three fraction digits. Without a fixed pattern the
-     * precision depends on the source: the JVM clock has nanoseconds, PostgreSQL microseconds.
-     */
     private static final String DATE_TIME_PATTERN = "uuuu-MM-dd'T'HH:mm:ss.SSS";
 
     // OpenAPI "date-time" requires a UTC offset (RFC 3339), which these values do not carry.
@@ -28,10 +20,6 @@ public class OrderDTOs {
     private static final String DATE_TIME_FORMAT = "date-time-local";
     private static final String DATE_TIME_EXAMPLE = "2026-04-10T11:48:26.261";
 
-    /**
-     * Inbound Payload (Creation Request). Implements validations precisely at the 'boundary' 
-     * to outright reject malformed anomalies prior to interacting with internal Domain validators.
-     */
     public record CreateOrderRequest(
             @NotBlank(message = "Customer name is mandatory")
             String customerName,
@@ -52,10 +40,6 @@ public class OrderDTOs {
             String status
     ) {}
 
-    /**
-     * Outbound Payload (Response). Ensures internal domain modeling or underlying 
-     * technical database attributes are willfully abstracted from the API consumer.
-     */
     public record OrderResponse(
             String id,
             String customerName,
@@ -77,9 +61,6 @@ public class OrderDTOs {
             BigDecimal unitPrice
     ) {}
 
-    /**
-     * Structure tailored for paginated API responses.
-     */
     public record PagedResponse<T>(
             List<T> content,
             int currentPage,

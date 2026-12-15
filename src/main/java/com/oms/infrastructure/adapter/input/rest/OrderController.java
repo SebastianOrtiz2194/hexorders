@@ -23,10 +23,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-/**
- * Input Adapter: The REST Controller. Operates exclusively by delegating all business mechanics 
- * and intelligence downstream to the designated Input Ports (`UseCases`).
- */
 @RestController
 @RequestMapping("/api/v1/orders")
 @RequiredArgsConstructor
@@ -108,11 +104,6 @@ public class OrderController {
         return mapper.toResponseDto(updated);
     }
 
-    /**
-     * Converts a raw status string into the domain enum, translating unrecognized
-     * values into a domain exception so the API returns a clean 400 response
-     * instead of leaking internal enum constant names.
-     */
     private OrderStatus parseStatus(String rawStatus) {
         try {
             return OrderStatus.valueOf(rawStatus.toUpperCase(Locale.ROOT));
