@@ -1,5 +1,6 @@
 package com.oms.infrastructure.adapter.input.rest;
 
+import com.oms.application.port.input.CreateOrderCommand;
 import com.oms.domain.model.Order;
 import com.oms.domain.model.OrderItem;
 import com.oms.domain.model.OrderStatus;
@@ -22,25 +23,22 @@ class OrderRestMapperTest {
     private final OrderRestMapper mapper = Mappers.getMapper(OrderRestMapper.class);
 
     @Test
-    void shouldMapCreateRequestToDomain() {
+    void shouldMapCreateRequestToCommand() {
         // Arrange
         OrderDTOs.OrderItemRequest itemRequest = new OrderDTOs.OrderItemRequest("prod-1", "Product 1", 2, new BigDecimal("10.50"));
         OrderDTOs.CreateOrderRequest request = new OrderDTOs.CreateOrderRequest("Client A", List.of(itemRequest));
 
         // Act
-        Order domain = mapper.toDomainCommand(request);
+        CreateOrderCommand command = mapper.toCommand(request);
 
         // Assert
-        assertEquals("Client A", domain.getCustomerName());
-        assertEquals(1, domain.getItems().size());
-        assertEquals("prod-1", domain.getItems().get(0).getProductId());
-        
-        // Fields with @Mapping(ignore = true) should remain null during the mapping process.
-        assertNull(domain.getId());
-        assertNull(domain.getStatus());
-        assertNull(domain.getTotalAmount());
-        assertNull(domain.getCreatedAt());
-        assertNull(domain.getUpdatedAt());
+        assertEquals("Client A", command.customerName());
+        assertEquals(1, command.items().size());
+        OrderItem item = command.items().get(0);
+        assertEquals("prod-1", item.getProductId());
+        assertEquals("Product 1", item.getProductName());
+        assertEquals(2, item.getQuantity());
+        assertEquals(new BigDecimal("10.50"), item.getUnitPrice());
     }
 
     @Test

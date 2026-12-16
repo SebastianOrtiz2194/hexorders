@@ -1,5 +1,6 @@
 package com.oms.application.service;
 
+import com.oms.application.port.input.CreateOrderCommand;
 import com.oms.application.port.output.OrderEventPublisherPort;
 import com.oms.application.port.output.OrderRepositoryPort;
 import com.oms.domain.event.OrderCreatedEvent;
@@ -18,7 +19,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -37,15 +37,12 @@ class CreateOrderServiceTest {
     @InjectMocks
     private CreateOrderService createOrderService;
 
-    private Order dummyOrder;
+    private CreateOrderCommand command;
 
     @BeforeEach
     void setUp() {
         OrderItem item = OrderItem.builder().productId("1").quantity(1).unitPrice(BigDecimal.TEN).build();
-        dummyOrder = Order.builder()
-                .customerName("Bob")
-                .items(List.of(item))
-                .build();
+        command = new CreateOrderCommand("Bob", List.of(item));
     }
 
     /**
@@ -59,7 +56,7 @@ class CreateOrderServiceTest {
         when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Act
-        Order result = createOrderService.createOrder(dummyOrder);
+        Order result = createOrderService.createOrder(command);
 
         // Assert: Domain initialization (id assignment and initial PENDING status).
         assertNotNull(result.getId());
@@ -73,14 +70,9 @@ class CreateOrderServiceTest {
     }
 
     @Test
-    @DisplayName("createOrder() validates the order even when it already has an id and a status")
-    void shouldRejectInvalidOrderThatAlreadyHasIdAndStatus() {
-        Order invalid = Order.builder()
-                .id(UUID.randomUUID())
-                .status(OrderStatus.DELIVERED)
-                .customerName(" ")
-                .items(List.of())
-                .build();
+    @DisplayName("createOrder() rejects a command with a blank customer name and no items")
+    void shouldRejectInvalidCommand() {
+        CreateOrderCommand invalid = new CreateOrderCommand(" ", List.of());
 
         assertThrows(InvalidOrderException.class, () -> createOrderService.createOrder(invalid));
 
