@@ -1,5 +1,6 @@
 package com.oms.infrastructure.adapter.input.rest;
 
+import com.oms.application.port.input.CreateOrderCommand;
 import com.oms.application.port.input.CreateOrderUseCase;
 import com.oms.application.port.input.GetOrderUseCase;
 import com.oms.application.port.input.UpdateOrderStatusUseCase;
@@ -43,7 +44,7 @@ public class OrderController {
             @ApiResponse(responseCode = "400", description = "Invalid request payload")
     })
     public OrderDTOs.OrderResponse createOrder(@Valid @RequestBody OrderDTOs.CreateOrderRequest request) {
-        Order command = mapper.toDomainCommand(request);
+        CreateOrderCommand command = mapper.toCommand(request);
         Order savedOrderDomain = createOrderUseCase.createOrder(command);
         return mapper.toResponseDto(savedOrderDomain);
     }

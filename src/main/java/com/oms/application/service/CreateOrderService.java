@@ -1,5 +1,6 @@
 package com.oms.application.service;
 
+import com.oms.application.port.input.CreateOrderCommand;
 import com.oms.application.port.input.CreateOrderUseCase;
 import com.oms.application.port.output.OrderEventPublisherPort;
 import com.oms.application.port.output.OrderRepositoryPort;
@@ -14,8 +15,8 @@ public class CreateOrderService implements CreateOrderUseCase {
     private final OrderEventPublisherPort eventPublisher;
 
     @Override
-    public Order createOrder(Order orderCommand) {
-        Order order = Order.create(orderCommand.getCustomerName(), orderCommand.getItems());
+    public Order createOrder(CreateOrderCommand command) {
+        Order order = Order.create(command.customerName(), command.items());
         
         Order savedOrder = orderRepository.save(order);
         
