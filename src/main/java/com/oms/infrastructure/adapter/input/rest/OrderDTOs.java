@@ -14,7 +14,6 @@ public class OrderDTOs {
 
     private static final String DATE_TIME_PATTERN = "uuuu-MM-dd'T'HH:mm:ss.SSS";
 
-    // OpenAPI "date-time" requires a UTC offset (RFC 3339), which these values do not carry.
     // Used together with implementation = String.class: with type = "string",
     // springdoc 2.5.0 still documented these LocalDateTime fields as "date-time".
     private static final String DATE_TIME_FORMAT = "date-time-local";
