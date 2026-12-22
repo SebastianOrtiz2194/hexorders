@@ -49,6 +49,24 @@ class OrderPersistenceMapperTest {
     }
 
     @Test
+    void shouldLeaveVersionNullForNewOrder() {
+        // Arrange
+        OrderItem item = OrderItem.builder()
+                .productId("p1")
+                .productName("Prod 1")
+                .quantity(1)
+                .unitPrice(BigDecimal.TEN)
+                .build();
+        Order order = Order.create("Alice", List.of(item));
+
+        // Act
+        OrderJpaEntity entity = mapper.toJpaEntity(order);
+
+        // Assert
+        assertNull(entity.getVersion(), "Spring Data only recognizes a new order by its null version");
+    }
+
+    @Test
     void shouldMapJpaEntityToDomain() {
         // Arrange
         UUID id = UUID.randomUUID();
