@@ -26,8 +26,8 @@ public class PostgresOrderAdapter implements OrderRepositoryPort {
     @Transactional
     public Order save(Order order) {
         OrderJpaEntity entity = mapper.toJpaEntity(order);
-        // Hibernate increments the version only when the UPDATE runs. Without the flush that
-        // happens at commit, after the returned Order was already built with the old version.
+        // Flush now so the returned Order carries the new version: Hibernate bumps the
+        // version only when the UPDATE runs, which otherwise waits until commit.
         OrderJpaEntity savedEntity = jpaRepository.saveAndFlush(entity);
         return mapper.toDomainModel(savedEntity);
     }
