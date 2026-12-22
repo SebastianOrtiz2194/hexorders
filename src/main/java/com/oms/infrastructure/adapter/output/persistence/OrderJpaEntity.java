@@ -8,16 +8,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Anemic JPA Entity used exclusively by Hibernate/JPA for database mapping.
- * Its sole responsibility is to map class fields to PostgreSQL columns.
- * It must remain devoid of business logic.
- */
 @Entity
 @Table(name = "orders")
 @Getter
 @Setter
-@NoArgsConstructor // Required by JPA specification
+@NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class OrderJpaEntity {
@@ -46,17 +41,6 @@ public class OrderJpaEntity {
     @Column(name = "version", nullable = false)
     private Long version;
 
-    // One-to-Many relationship in the relational database model
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER, orphanRemoval = true)
     private List<OrderItemJpaEntity> items;
-
-    /**
-     * JPA Callback to automatically assign the creation timestamp before database insertion.
-     */
-    @PrePersist
-    public void prePersist() {
-        if (this.createdAt == null) {
-            this.createdAt = LocalDateTime.now();
-        }
-    }
 }
