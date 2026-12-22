@@ -36,7 +36,6 @@ public class OrderJpaEntity {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
-    // Optimistic lock. Must stay a wrapper type: null is how Spring Data recognizes a new order.
     @Version
     @Column(name = "version", nullable = false)
     private Long version;
