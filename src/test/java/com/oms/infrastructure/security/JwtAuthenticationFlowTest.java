@@ -11,6 +11,7 @@ import com.oms.infrastructure.adapter.input.rest.AuthController;
 import com.oms.infrastructure.adapter.input.rest.OrderController;
 import com.oms.infrastructure.adapter.input.rest.OrderRestMapper;
 import com.oms.infrastructure.config.SecurityConfig;
+import com.oms.infrastructure.config.SecurityProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -59,6 +62,9 @@ class JwtAuthenticationFlowTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private JwtEncoder jwtEncoder;
 
     @MockBean
     private CreateOrderUseCase createOrderUseCase;
@@ -156,6 +162,19 @@ class JwtAuthenticationFlowTest {
 
         mockMvc.perform(get(ORDERS_URL)
                         .header("Authorization", "Bearer " + foreignToken + "tampered"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("GET /orders - 401 Unauthorized for a token of another issuer, even with the right signature")
+    void protectedEndpoint_withForeignIssuer_returns401() throws Exception {
+        var foreign = new SecurityProperties("admin", "admin123",
+                new SecurityProperties.Jwt("someone-else", "x".repeat(32), 30));
+        String token = new JwtTokenService(jwtEncoder, foreign)
+                .generateToken(new TestingAuthenticationToken("admin", null, "ROLE_ADMIN"));
+
+        mockMvc.perform(get(ORDERS_URL)
+                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
     }
 

@@ -1,6 +1,6 @@
 package com.oms.infrastructure.security;
 
-import org.springframework.beans.factory.annotation.Value;
+import com.oms.infrastructure.config.SecurityProperties;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -28,12 +28,10 @@ public class JwtTokenService {
     private final String issuer;
     private final Duration timeToLive;
 
-    public JwtTokenService(JwtEncoder jwtEncoder,
-                           @Value("${oms.security.jwt.issuer}") String issuer,
-                           @Value("${oms.security.jwt.expiration-minutes}") long expirationMinutes) {
+    public JwtTokenService(JwtEncoder jwtEncoder, SecurityProperties properties) {
         this.jwtEncoder = jwtEncoder;
-        this.issuer = issuer;
-        this.timeToLive = Duration.ofMinutes(expirationMinutes);
+        this.issuer = properties.jwt().issuer();
+        this.timeToLive = properties.jwt().timeToLive();
     }
 
     /**

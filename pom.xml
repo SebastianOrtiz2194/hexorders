@@ -234,6 +234,10 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
         <configuration>
+          <!-- Only for spring-boot:run. The packaged application has no default credentials. -->
+          <profiles>
+            <profile>local</profile>
+          </profiles>
           <excludes>
             <exclude>
               <groupId>org.projectlombok</groupId>
