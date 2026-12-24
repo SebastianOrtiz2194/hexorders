@@ -1,8 +1,7 @@
 {
 	"info": {
-		"_postman_id": "f5e6a7d8-b9c0-4d1e-8f2a-3b4c5d6e7f8a",
-		"name": "Order Management System (OMS)",
-		"description": "Collection for testing the Hexagonal Architecture Order Management System (OMS) with Spring Boot, PostgreSQL, Redis, and Kafka.",
+		"name": "HexOrders",
+		"description": "Requests for the HexOrders API. Start the app, run Get Access Token, then run the rest in order. The token and the ID of the last created order are saved for the requests that follow.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"auth": {
@@ -48,7 +47,7 @@
 								"token"
 							]
 						},
-						"description": "Exchanges the seeded admin credentials for a signed JWT access token. Run this first — the token is automatically captured into the {{access_token}} collection variable and inherited by all other requests."
+						"description": "Exchanges the local admin credentials for a JWT. Run this first: the token is saved in {{access_token}} and every other request sends it."
 					},
 					"response": []
 				}
@@ -82,7 +81,7 @@
 								"orders"
 							]
 						},
-						"description": "Validates and creates a new order in the system. The response will now include `createdAt` and `updatedAt`. Creation triggers a Kafka event that automatically pre-warms the Redis cache."
+						"description": "Creates an order in PENDING and saves its ID in {{order_id}}. The API also publishes an event that puts the order in the Redis cache."
 					},
 					"response": []
 				},
@@ -103,17 +102,17 @@
 								"{{order_id}}"
 							]
 						},
-						"description": "Retrieves an order by its UUID, fetching from Redis cache if available or PostgreSQL database. Since creation pre-warms the cache, fetching immediately after creation should result in a Cache Hit. The response includes `createdAt` and `updatedAt`."
+						"description": "Returns the order from the Redis cache, or from PostgreSQL when it is not there."
 					},
 					"response": []
 				},
 				{
-					"name": "Get All Orders",
+					"name": "List Orders",
 					"request": {
 						"method": "GET",
 						"header": [],
 						"url": {
-							"raw": "{{baseUrl}}/api/v1/orders",
+							"raw": "{{baseUrl}}/api/v1/orders?page=0&size=20",
 							"host": [
 								"{{baseUrl}}"
 							],
@@ -121,9 +120,24 @@
 								"api",
 								"v1",
 								"orders"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "0"
+								},
+								{
+									"key": "size",
+									"value": "20"
+								},
+								{
+									"key": "status",
+									"value": "CONFIRMED",
+									"disabled": true
+								}
 							]
 						},
-						"description": "Retrieves all current orders in the system."
+						"description": "Returns one page of orders, newest first. Turn on the status parameter to get only the orders in that status."
 					},
 					"response": []
 				},
@@ -139,7 +153,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n    \"status\": \"SHIPPED\"\n}"
+							"raw": "{\n    \"status\": \"CONFIRMED\"\n}"
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/orders/{{order_id}}/status",
@@ -154,7 +168,7 @@
 								"status"
 							]
 						},
-						"description": "Updates an order's status. Valid statuses: PENDING, PAID, SHIPPED, DELIVERED, CANCELLED. This will also update the `updatedAt` field."
+						"description": "Moves the order to another status. PENDING goes to CONFIRMED, then SHIPPED, then DELIVERED. PENDING, CONFIRMED and SHIPPED can also go to CANCELLED. Any other change returns 400."
 					},
 					"response": []
 				}
@@ -178,7 +192,7 @@
 								"health"
 							]
 						},
-						"description": "Check application and dependency health status."
+						"description": "Shows whether the service, PostgreSQL and Redis are up."
 					},
 					"response": []
 				},
@@ -197,7 +211,7 @@
 								"prometheus"
 							]
 						},
-						"description": "View application metrics in Prometheus format."
+						"description": "Returns the application metrics in Prometheus format."
 					},
 					"response": []
 				}
@@ -206,31 +220,18 @@
 	],
 	"event": [
 		{
-			"listen": "prerequest",
-			"script": {
-				"type": "text/javascript",
-				"exec": [
-					""
-				]
-			}
-		},
-		{
 			"listen": "test",
 			"script": {
 				"type": "text/javascript",
 				"exec": [
-					"// Capture the JWT from the Get Access Token response",
-					"if (pm.response.code === 200) {",
-					"    var authData = pm.response.json();",
-					"    if (authData.access_token) {",
-					"        pm.collectionVariables.set(\"access_token\", authData.access_token);",
+					"if (pm.response.code === 200 || pm.response.code === 201) {",
+					"    const type = pm.response.headers.get(\"Content-Type\") || \"\";",
+					"    const body = type.includes(\"json\") ? pm.response.json() : {};",
+					"    if (body.access_token) {",
+					"        pm.collectionVariables.set(\"access_token\", body.access_token);",
 					"    }",
-					"}",
-					"// Example of capturing order_id from Create Order response",
-					"if (pm.response.code === 201) {",
-					"    var jsonData = pm.response.json();",
-					"    if (jsonData.id) {",
-					"        pm.collectionVariables.set(\"order_id\", jsonData.id);",
+					"    if (pm.response.code === 201 && body.id) {",
+					"        pm.collectionVariables.set(\"order_id\", body.id);",
 					"    }",
 					"}"
 				]
