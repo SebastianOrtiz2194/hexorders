@@ -91,6 +91,15 @@ curl -X POST http://localhost:8080/api/v1/orders \
   ]
 }'
 ```
+| Field | Limit |
+|---|---|
+| `customerName`, `productId`, `productName` | Required, up to 255 characters |
+| `items` | 1 to 100 |
+| `quantity` | 1 to 1,000,000 |
+| `unitPrice` | Above 0, up to 8 digits and 2 decimals |
+
+Any other value, or an unknown field, returns **400 Bad Request**.
+
 **System Effects:**
 - Stores the order and its `OrderCreatedEvent` in PostgreSQL in one transaction (transactional outbox).
 - A background relay sends the event to the `order-events` Kafka topic. If Kafka is down, the order is still accepted and the event is sent once Kafka is back. An event can arrive more than once, never zero times.

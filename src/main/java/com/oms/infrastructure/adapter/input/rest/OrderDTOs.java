@@ -2,10 +2,14 @@ package com.oms.infrastructure.adapter.input.rest;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -21,17 +25,31 @@ public class OrderDTOs {
 
     public record CreateOrderRequest(
             @NotBlank(message = "Customer name is mandatory")
+            @Size(max = 255, message = "Customer name cannot exceed {max} characters")
             String customerName,
 
             @NotEmpty(message = "The order cannot be empty")
-            List<OrderItemRequest> items
+            @Size(max = 100, message = "The order cannot have more than {max} items")
+            List<@NotNull(message = "Item cannot be null") @Valid OrderItemRequest> items
     ) {}
 
     public record OrderItemRequest(
-            @NotBlank(message = "Product ID cannot be blank") String productId,
-            @NotBlank(message = "Product name cannot be blank") String productName,
-            @Positive(message = "Quantity must be strictly positive") int quantity,
-            @NotNull @Positive(message = "Unit price must be strictly positive") BigDecimal unitPrice
+            @NotBlank(message = "Product ID cannot be blank")
+            @Size(max = 255, message = "Product ID cannot exceed {max} characters")
+            String productId,
+
+            @NotBlank(message = "Product name cannot be blank")
+            @Size(max = 255, message = "Product name cannot exceed {max} characters")
+            String productName,
+
+            @Positive(message = "Quantity must be strictly positive")
+            @Max(value = 1_000_000, message = "Quantity cannot exceed {value}")
+            int quantity,
+
+            @NotNull(message = "Unit price is mandatory")
+            @Positive(message = "Unit price must be strictly positive")
+            @Digits(integer = 8, fraction = 2, message = "Unit price can have up to {integer} digits and {fraction} decimals")
+            BigDecimal unitPrice
     ) {}
 
     public record UpdateStatusRequest(

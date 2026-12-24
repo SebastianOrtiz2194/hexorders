@@ -41,7 +41,7 @@ class CreateOrderServiceTest {
 
     @BeforeEach
     void setUp() {
-        OrderItem item = OrderItem.builder().productId("1").quantity(1).unitPrice(BigDecimal.TEN).build();
+        OrderItem item = OrderItem.builder().productId("1").productName("Keyboard").quantity(1).unitPrice(BigDecimal.TEN).build();
         command = new CreateOrderCommand("Bob", List.of(item));
     }
 

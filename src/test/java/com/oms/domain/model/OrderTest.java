@@ -16,6 +16,7 @@ class OrderTest {
     void shouldHandleStatusTransitionsCorrectly() {
         Order order = Order.create("Jane", List.of(OrderItem.builder()
                 .productId("sku-1")
+                .productName("Keyboard")
                 .quantity(1)
                 .unitPrice(BigDecimal.TEN)
                 .build()));
@@ -45,6 +46,7 @@ class OrderTest {
     void shouldRejectItemWithNullQuantity() {
         OrderItem item = OrderItem.builder()
                 .productId("sku-1")
+                .productName("Keyboard")
                 .quantity(null)
                 .unitPrice(BigDecimal.TEN)
                 .build();
@@ -57,15 +59,16 @@ class OrderTest {
     @Test
     void shouldRejectItemWithZeroOrNegativeQuantity() {
         assertThrows(InvalidOrderException.class, () -> createOrderWith(
-                OrderItem.builder().productId("sku-1").quantity(0).unitPrice(BigDecimal.TEN).build()));
+                OrderItem.builder().productId("sku-1").productName("Keyboard").quantity(0).unitPrice(BigDecimal.TEN).build()));
         assertThrows(InvalidOrderException.class, () -> createOrderWith(
-                OrderItem.builder().productId("sku-1").quantity(-3).unitPrice(BigDecimal.TEN).build()));
+                OrderItem.builder().productId("sku-1").productName("Keyboard").quantity(-3).unitPrice(BigDecimal.TEN).build()));
     }
 
     @Test
     void shouldRejectItemWithNullUnitPrice() {
         OrderItem item = OrderItem.builder()
                 .productId("sku-1")
+                .productName("Keyboard")
                 .quantity(2)
                 .unitPrice(null)
                 .build();
@@ -78,15 +81,16 @@ class OrderTest {
     @Test
     void shouldRejectItemWithZeroOrNegativeUnitPrice() {
         assertThrows(InvalidOrderException.class, () -> createOrderWith(
-                OrderItem.builder().productId("sku-1").quantity(2).unitPrice(BigDecimal.ZERO).build()));
+                OrderItem.builder().productId("sku-1").productName("Keyboard").quantity(2).unitPrice(BigDecimal.ZERO).build()));
         assertThrows(InvalidOrderException.class, () -> createOrderWith(
-                OrderItem.builder().productId("sku-1").quantity(2).unitPrice(new BigDecimal("-5.00")).build()));
+                OrderItem.builder().productId("sku-1").productName("Keyboard").quantity(2).unitPrice(new BigDecimal("-5.00")).build()));
     }
 
     @Test
     void shouldRejectItemWithBlankProductId() {
         OrderItem item = OrderItem.builder()
                 .productId("   ")
+                .productName("Keyboard")
                 .quantity(1)
                 .unitPrice(BigDecimal.TEN)
                 .build();
@@ -94,6 +98,46 @@ class OrderTest {
         Exception ex = assertThrows(InvalidOrderException.class,
                 () -> createOrderWith(item));
         assertEquals("Product ID cannot be blank", ex.getMessage());
+    }
+
+    @Test
+    void shouldRejectItemWithBlankProductName() {
+        OrderItem item = OrderItem.builder()
+                .productId("sku-1")
+                .productName(" ")
+                .quantity(1)
+                .unitPrice(BigDecimal.TEN)
+                .build();
+
+        Exception ex = assertThrows(InvalidOrderException.class,
+                () -> createOrderWith(item));
+        assertEquals("Product name cannot be blank", ex.getMessage());
+    }
+
+    @Test
+    void shouldRejectUnitPriceWithFractionsOfACent() {
+        OrderItem item = OrderItem.builder()
+                .productId("sku-1")
+                .productName("Keyboard")
+                .quantity(3)
+                .unitPrice(new BigDecimal("0.335"))
+                .build();
+
+        Exception ex = assertThrows(InvalidOrderException.class,
+                () -> createOrderWith(item));
+        assertEquals("Unit price cannot have more than 2 decimals", ex.getMessage());
+    }
+
+    @Test
+    void shouldAcceptUnitPriceWithTrailingZeros() {
+        OrderItem item = OrderItem.builder()
+                .productId("sku-1")
+                .productName("Keyboard")
+                .quantity(2)
+                .unitPrice(new BigDecimal("0.500"))
+                .build();
+
+        assertEquals(0, BigDecimal.ONE.compareTo(createOrderWith(item).getTotalAmount()));
     }
 
     @Test
@@ -127,6 +171,7 @@ class OrderTest {
     void shouldThrowExceptionWhenCreatingOrderWithEmptyCustomerName() {
         OrderItem item = OrderItem.builder()
                 .productId("sku-1")
+                .productName("Keyboard")
                 .quantity(1)
                 .unitPrice(BigDecimal.TEN)
                 .build();
@@ -147,6 +192,7 @@ class OrderTest {
     void shouldThrowExceptionWhenCreatingOrderWithInvalidItem() {
         OrderItem invalidItem = OrderItem.builder()
                 .productId("sku-1")
+                .productName("Keyboard")
                 .quantity(-1)
                 .unitPrice(BigDecimal.TEN)
                 .build();
@@ -158,6 +204,7 @@ class OrderTest {
     void shouldMakeDefensiveCopyOfItemsOnCreation() {
         OrderItem item = OrderItem.builder()
                 .productId("sku-1")
+                .productName("Keyboard")
                 .quantity(1)
                 .unitPrice(BigDecimal.TEN)
                 .build();
@@ -170,6 +217,7 @@ class OrderTest {
 
         mutableList.add(OrderItem.builder()
                 .productId("sku-2")
+                .productName("Keyboard")
                 .quantity(3)
                 .unitPrice(BigDecimal.ONE)
                 .build());
