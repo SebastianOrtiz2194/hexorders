@@ -172,11 +172,9 @@ Run every test with `./mvnw verify`. CI runs the same build on every push and pu
 - **Integration tests** (`*IT`) start a real PostgreSQL 16 container with **Testcontainers**. They check the Flyway migrations, the persistence adapter and the REST API through MockMvc. Redis and Kafka are mocked in these tests, so Docker is the only requirement.
 - **Coverage:** JaCoCo fails the build when line coverage of the domain and application packages drops below 70%.
 
-### Postman Collection
-A thoroughly documented Postman collection is anchored within the repository to streamline E2E testing workflows.
-- **File Locator:** `oms_postman_collection.json`
-- **Usage:** Simply import the file directly into your Postman client.
-- **Smart Variables:** The collection leverages environment variables `{{baseUrl}}` and dynamically captures the generated UUIDs via `{{order_id}}` globally upon order creation.
-- **Inherited Authentication:** Run the included **Get Access Token** request first — the issued JWT is captured automatically into `{{access_token}}` and injected as a `Bearer` token across all REST methods.
+### API Collection
+`hexorders.collection.json` holds a request for every endpoint. It is in the Postman v2.1 format, which **Postman** and **Bruno** both import.
+
+Run **Get Access Token** first, then the others in order. The collection saves the token and the ID of the created order, so there is nothing to copy. The address of the API is in the `baseUrl` variable.
 
 ---
