@@ -9,6 +9,9 @@ import com.oms.application.port.output.OrderRepositoryPort;
 import com.oms.application.service.CreateOrderService;
 import com.oms.application.service.GetOrderService;
 import com.oms.application.service.UpdateOrderStatusService;
+import com.oms.domain.model.Order;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -22,10 +25,18 @@ public class BeanConfig {
     public CreateOrderUseCase createOrderUseCase(
             OrderRepositoryPort orderRepositoryPort,
             OrderEventPublisherPort orderEventPublisherPort,
-            TransactionOperations transaction) {
+            TransactionOperations transaction,
+            MeterRegistry meterRegistry) {
         CreateOrderUseCase service = new CreateOrderService(orderRepositoryPort, orderEventPublisherPort);
-        // The order and its event are stored together or not at all.
-        return command -> transaction.execute(status -> service.createOrder(command));
+        Counter placed = Counter.builder("orders.placed")
+                .description("Orders stored since the application started")
+                .register(meterRegistry);
+        return command -> {
+            // The order and its event are stored together or not at all.
+            Order order = transaction.execute(status -> service.createOrder(command));
+            placed.increment();
+            return order;
+        };
     }
 
     @Bean

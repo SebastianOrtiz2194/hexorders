@@ -62,4 +62,12 @@ class ActuatorAccessIT extends FullStackTest {
                 .andExpect(content().string(not(containsString("uri=\"/actuator/health\""))))
                 .andExpect(content().string(not(containsString("tasks_scheduled_execution"))));
     }
+
+    @Test
+    @DisplayName("Prometheus reads the order metrics by the names in the README")
+    void orderMetrics_haveTheDocumentedNames() throws Exception {
+        mockMvc.perform(get("/actuator/prometheus").with(httpBasic("admin", "admin123")))
+                .andExpect(content().string(containsString("\norders_placed_total ")))
+                .andExpect(content().string(containsString("\norders_events_waiting ")));
+    }
 }

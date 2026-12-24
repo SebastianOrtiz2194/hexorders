@@ -1,6 +1,9 @@
 package com.oms.infrastructure.adapter.output.messaging;
 
 import com.oms.infrastructure.config.KafkaConfig;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -31,6 +34,18 @@ public class OutboxRelay {
 
     private final JdbcClient jdbcClient;
     private final KafkaTemplate<String, Object> kafkaTemplate;
+    private final MeterRegistry meterRegistry;
+
+    @PostConstruct
+    void measureWaitingEvents() {
+        Gauge.builder("orders.events.waiting", this, OutboxRelay::countWaitingEvents)
+                .description("Events in the outbox. It grows while Kafka is down")
+                .register(meterRegistry);
+    }
+
+    private double countWaitingEvents() {
+        return jdbcClient.sql("SELECT count(*) FROM outbox_events").query(Long.class).single();
+    }
 
     @Scheduled(fixedDelayString = "${oms.outbox.poll-interval-ms}")
     @Transactional
@@ -54,6 +69,7 @@ public class OutboxRelay {
     private boolean send(OutboxEvent event) {
         try {
             kafkaTemplate.send(toRecord(event)).get();
+            countSend("success");
             return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -61,8 +77,13 @@ public class OutboxRelay {
         } catch (ExecutionException | KafkaException e) {
             log.warn("Kafka did not accept the event of order {}. It stays in the outbox: {}",
                     event.eventKey(), NestedExceptionUtils.getMostSpecificCause(e).toString());
+            countSend("failure");
             return false;
         }
+    }
+
+    private void countSend(String result) {
+        meterRegistry.counter("orders.events.sent", "result", result).increment();
     }
 
     private static ProducerRecord<String, Object> toRecord(OutboxEvent event) {

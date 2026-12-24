@@ -2,6 +2,7 @@ package com.oms.infrastructure.fullstack;
 
 import com.oms.infrastructure.config.KafkaConfig;
 import com.oms.support.FullStackTest;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +37,9 @@ class OrderLifecycleIT extends FullStackTest {
 
     @Autowired
     private StringRedisTemplate redis;
+
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     @Test
     @DisplayName("a new order reaches the cache through its event, before anyone reads it")
@@ -85,6 +89,28 @@ class OrderLifecycleIT extends FullStackTest {
         await().atMost(EVENT_TIMEOUT).until(() -> committedOffset(event.partition()) > offset);
 
         assertThat(readStatus(id)).isEqualTo("CONFIRMED");
+    }
+
+    @Test
+    @DisplayName("created orders, cache hits and cache misses are counted")
+    void ordersAndCacheReads_areCounted() throws Exception {
+        double placed = count("orders.placed");
+        String id = createOrder();
+        assertThat(count("orders.placed")).isEqualTo(placed + 1);
+
+        cachedStatusOnceStored(id);
+        double hits = count("orders.cache.reads", "result", "hit");
+        readStatus(id);
+        assertThat(count("orders.cache.reads", "result", "hit")).isEqualTo(hits + 1);
+
+        redis.delete(cacheKey(id));
+        double misses = count("orders.cache.reads", "result", "miss");
+        readStatus(id);
+        assertThat(count("orders.cache.reads", "result", "miss")).isEqualTo(misses + 1);
+    }
+
+    private double count(String counter, String... tags) {
+        return meterRegistry.counter(counter, tags).count();
     }
 
     private void confirm(String id) throws Exception {
