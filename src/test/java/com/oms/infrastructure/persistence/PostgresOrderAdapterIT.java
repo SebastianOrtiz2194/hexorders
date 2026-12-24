@@ -66,6 +66,11 @@ class PostgresOrderAdapterIT {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
+        // No Kafka runs here. Without this, the context waits for it at the start and at the end.
+        registry.add("spring.kafka.listener.auto-startup", () -> "false");
+        registry.add("spring.kafka.admin.auto-create", () -> "false");
+        // The relay runs once and not again, so it does not wait for the stopped database at the end.
+        registry.add("oms.outbox.poll-interval-ms", () -> "3600000");
     }
 
     /** Mocks the Redis cache adapter to simulate cache misses. */
