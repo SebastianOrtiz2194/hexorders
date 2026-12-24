@@ -163,6 +163,22 @@ If another request changes the order while this one is being processed, the API 
 
 The new status is written to Redis too. The cache never replaces an order with an older version of it, so an event that arrives late cannot bring an old status back.
 
+### Errors
+Every error has the same format, [Problem Details (RFC 9457)](https://www.rfc-editor.org/rfc/rfc9457), with the content type `application/problem+json`. Invalid values are listed in `errors`:
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "The request has invalid values",
+  "instance": "/api/v1/orders",
+  "errors": [
+    { "field": "items[0].quantity", "message": "Quantity must be strictly positive" }
+  ]
+}
+```
+The one exception is the 401 for a missing or invalid token. It has no body, and its `WWW-Authenticate` header says what is wrong.
+
 ---
 
 ## Observability, Telemetry & Tracing
