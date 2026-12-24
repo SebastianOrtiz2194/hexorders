@@ -167,9 +167,9 @@ The system is instrumented for advanced, production-ready observability using **
 
 ## Validation & Testing Tools
 ### Automated Tests
-Run every test with `./mvnw verify`. CI runs the same build on every push and pull request to `main`.
+Run every test with `./mvnw verify`. CI runs the same build on every pull request and every push to `main`.
 - **Unit tests** cover the domain model, the application services, the Kafka consumer, the REST mappers, error handling and JWT authentication. They do not need Docker.
-- **Integration tests** (`*IT`) start a real PostgreSQL 16 container with **Testcontainers**. They check the Flyway migrations, the persistence adapter and the REST API through MockMvc. Redis and Kafka are mocked in these tests, so Docker is the only requirement.
+- **Integration tests** (`*IT`) need Docker and start real containers with **Testcontainers**. Most use PostgreSQL 16 and check the Flyway migrations, the persistence adapter and the REST API. `OrderLifecycleIT` adds real Kafka and Redis and follows an order from the request to its event and its cache entry.
 - **Coverage:** JaCoCo fails the build when line coverage of the domain and application packages drops below 70%.
 
 ### API Collection
