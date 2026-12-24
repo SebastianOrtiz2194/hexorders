@@ -5,7 +5,8 @@ import com.oms.domain.model.Order;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
@@ -52,8 +53,9 @@ public class RedisOrderAdapter implements OrderCachePort {
                     Long.toString(TIME_TO_LIVE.toSeconds()));
             log.debug("{} version {}: {}", key, version,
                     Boolean.TRUE.equals(saved) ? "cached" : "not cached, a newer version is there");
-        } catch (RedisConnectionFailureException e) {
-            log.warn("Redis is down. Skipping cache write for order {}: {}", order.getId(), e.getMessage());
+        } catch (DataAccessException e) {
+            log.warn("Redis is not available. Skipping the cache write of order {}: {}",
+                    order.getId(), NestedExceptionUtils.getMostSpecificCause(e).getMessage());
         } catch (Exception e) {
             log.error("Unexpected error writing to Redis cache: {}", e.getMessage());
         }
@@ -71,8 +73,9 @@ public class RedisOrderAdapter implements OrderCachePort {
             Order order = objectMapper.readValue(cached, Order.class);
             countRead("hit");
             return Optional.of(order);
-        } catch (RedisConnectionFailureException e) {
-            log.warn("Redis is down. Falling back to DB for order {}: {}", id, e.getMessage());
+        } catch (DataAccessException e) {
+            log.warn("Redis is not available. Reading order {} from the database: {}",
+                    id, NestedExceptionUtils.getMostSpecificCause(e).getMessage());
             countRead("error");
             return Optional.empty();
         } catch (Exception e) {
