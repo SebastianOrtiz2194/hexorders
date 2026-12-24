@@ -12,13 +12,12 @@ import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -42,7 +41,7 @@ import static org.assertj.core.api.Assertions.within;
  * Integration Test — Persistence Layer.
  *
  * <p>Utilizes Testcontainers to spin up a live PostgreSQL instance in Docker. 
- * Redis and Kafka are mocked via {@code @MockBean} to isolate persistence-specific validation.</p>
+ * Redis and Kafka are mocked via {@code @MockitoBean} to isolate persistence-specific validation.</p>
  *
  * <p>{@code @SpringBootTest} initializes the full application context, ensuring 
  * that database migrations (Flyway) are correctly applied to the container 
@@ -50,7 +49,6 @@ import static org.assertj.core.api.Assertions.within;
  */
 @SpringBootTest
 @Testcontainers
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class PostgresOrderAdapterIT {
 
     /**
@@ -58,7 +56,7 @@ class PostgresOrderAdapterIT {
      */
     @Container
     @SuppressWarnings("resource")
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine")
             .withDatabaseName("oms_db_test")
             .withUsername("test_user")
             .withPassword("test_password");
@@ -80,11 +78,11 @@ class PostgresOrderAdapterIT {
     }
 
     /** Mocks the Redis cache adapter to simulate cache misses. */
-    @MockBean
+    @MockitoBean
     private OrderCachePort orderCachePort;
 
     /** Mocks the Kafka publisher to prevent connection overhead during persistence tests. */
-    @MockBean
+    @MockitoBean
     private OrderEventPublisherPort orderEventPublisherPort;
 
     @Autowired

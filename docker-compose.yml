@@ -166,22 +166,18 @@ services:
       - oms-network
 
   # =========================================================================
-  # Zipkin — Distributed Tracing UI
+  # Jaeger — Distributed Tracing UI
   # =========================================================================
-  # Allows visually inspecting latencies and bottlenecks,
-  # seeing how a request travels through the entire system.
-  # Access: http://localhost:9411
+  # Shows how long each step of a request took, including the processing
+  # of the event it created.
+  # Access: http://localhost:16686
   # =========================================================================
-  zipkin:
-    image: openzipkin/zipkin
-    container_name: oms-zipkin
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    container_name: oms-jaeger
     restart: unless-stopped
     ports:
-      - "9411:9411"
+      - "16686:16686"
+      - "4318:4318" # Receives the traces of the application (OTLP over HTTP).
     networks:
       - oms-network
-    healthcheck:
-      test: [ "CMD", "nc", "-z", "localhost", "9411" ]
-      interval: 10s
-      timeout: 5s
-      retries: 5

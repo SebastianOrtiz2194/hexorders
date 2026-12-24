@@ -5,7 +5,7 @@ import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.apache.kafka.common.serialization.Serializer;
-import org.springframework.boot.autoconfigure.kafka.DefaultKafkaProducerFactoryCustomizer;
+import org.springframework.boot.kafka.autoconfigure.DefaultKafkaProducerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
@@ -15,7 +15,7 @@ import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.serializer.DelegatingByTypeSerializer;
-import org.springframework.kafka.support.serializer.JsonSerializer;
+import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
 import org.springframework.util.backoff.FixedBackOff;
 
 import java.util.LinkedHashMap;
@@ -97,7 +97,7 @@ public class KafkaConfig {
     private static <K, V> void sendBytesUnchanged(DefaultKafkaProducerFactory<K, V> producerFactory) {
         Map<Class<?>, Serializer<?>> serializers = new LinkedHashMap<>();
         serializers.put(byte[].class, new ByteArraySerializer());
-        serializers.put(Object.class, new JsonSerializer<>());
+        serializers.put(Object.class, new JacksonJsonSerializer<>());
         @SuppressWarnings("unchecked")
         Serializer<V> byType = (Serializer<V>) (Serializer<?>) new DelegatingByTypeSerializer(serializers, true);
         producerFactory.setValueSerializer(byType);

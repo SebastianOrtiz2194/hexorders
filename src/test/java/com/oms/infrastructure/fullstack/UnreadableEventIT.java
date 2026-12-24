@@ -1,6 +1,5 @@
 package com.oms.infrastructure.fullstack;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.oms.infrastructure.config.KafkaConfig;
 import com.oms.support.FullStackTest;
 import org.junit.jupiter.api.DisplayName;
@@ -9,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.util.UUID;
@@ -55,6 +55,6 @@ class UnreadableEventIT extends FullStackTest {
                                   {"productId": "P-1", "productName": "Keyboard", "quantity": 1, "unitPrice": 10}
                                 ]}"""))
                 .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(response).get("id").asText();
+        return objectMapper.readTree(response).get("id").asString();
     }
 }

@@ -18,8 +18,8 @@ public class OrderDTOs {
 
     private static final String DATE_TIME_PATTERN = "uuuu-MM-dd'T'HH:mm:ss.SSS";
 
-    // Used together with implementation = String.class: with type = "string",
-    // springdoc 2.5.0 still documented these LocalDateTime fields as "date-time".
+    // springdoc documents a LocalDateTime as "date-time", which promises a UTC offset that the API
+    // does not send. Only implementation = String.class makes it use this format instead.
     private static final String DATE_TIME_FORMAT = "date-time-local";
     private static final String DATE_TIME_EXAMPLE = "2026-04-10T11:48:26.261";
 

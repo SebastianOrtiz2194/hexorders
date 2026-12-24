@@ -1,6 +1,5 @@
 package com.oms.infrastructure.fullstack;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.oms.support.FullStackTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -10,6 +9,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 
@@ -39,7 +39,7 @@ class OrderTracingIT extends FullStackTest {
                                   {"productId": "P-1", "productName": "Keyboard", "quantity": 1, "unitPrice": 10}
                                 ]}"""))
                 .andReturn().getResponse().getContentAsString();
-        String id = objectMapper.readTree(response).get("id").asText();
+        String id = objectMapper.readTree(response).get("id").asString();
 
         await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
                 assertThat(output.getOut().lines())

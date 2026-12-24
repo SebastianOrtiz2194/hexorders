@@ -1,6 +1,5 @@
 package com.oms.infrastructure.rest;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.oms.application.port.output.OrderCachePort;
 import com.oms.application.port.output.OrderEventPublisherPort;
 import com.oms.infrastructure.adapter.input.rest.OrderDTOs;
@@ -11,11 +10,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -23,9 +21,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.test.context.support.WithAnonymousUser;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -54,7 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Integration Test — REST Layer (End-to-End API).
  *
  * <p>Validates the full application lifecycle from HTTP requests through to the relational database. 
- * Testcontainers manages a dedicated PostgreSQL instance. Redis and Kafka are isolated via {@code @MockBean} 
+ * Testcontainers manages a dedicated PostgreSQL instance. Redis and Kafka are isolated via {@code @MockitoBean} 
  * to maintain focus on the REST-to-Domain-to-PostgreSQL flow.</p>
  *
  * <p>{@code @AutoConfigureMockMvc} provides a mock HTTP client that simulates requests without 
@@ -63,13 +62,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @WithMockUser(username = "admin", roles = {"ADMIN"})
 class OrderControllerIT {
 
     @Container
     @SuppressWarnings("resource")
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine")
             .withDatabaseName("oms_db_it")
             .withUsername("it_user")
             .withPassword("it_password");
@@ -87,15 +85,15 @@ class OrderControllerIT {
     }
 
     /** Mocked cache port to simulate cache misses during retrieval. */
-    @MockBean
+    @MockitoBean
     private OrderCachePort orderCachePort;
 
     /** Mocked so that no event waits for a Kafka that these tests do not start. */
-    @MockBean
+    @MockitoBean
     private OrderEventPublisherPort orderEventPublisherPort;
 
     /** Real adapter, spied so a test can run code between the read and the write of an update. */
-    @SpyBean
+    @MockitoSpyBean
     private PostgresOrderAdapter postgresOrderAdapter;
 
     @Autowired

@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Max;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -46,8 +47,7 @@ class GlobalExceptionHandlerTest {
     @Test
     @DisplayName("an order that does not exist answers 404 with its message")
     void orderNotFound() throws Exception {
-        expectProblem(get("/not-found"), 404, "Not Found", "Order with ID abc not found.")
-                .andExpect(jsonPath("$.instance").value("/not-found"));
+        expectProblem(get("/not-found"), 404, "Not Found", "Order with ID abc not found.");
     }
 
     @Test
@@ -135,7 +135,8 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(status))
                 .andExpect(jsonPath("$.title").value(title))
-                .andExpect(jsonPath("$.detail").value(detail));
+                .andExpect(jsonPath("$.detail").value(detail))
+                .andExpect(jsonPath("$.instance").doesNotExist());
     }
 
     @RestController
@@ -181,7 +182,7 @@ class GlobalExceptionHandlerTest {
 
         @GetMapping("/no-resource")
         void noResource() throws NoResourceFoundException {
-            throw new NoResourceFoundException(org.springframework.http.HttpMethod.GET, "/no-resource");
+            throw new NoResourceFoundException(HttpMethod.GET, "/no-resource", "no-resource");
         }
 
         @GetMapping("/unexpected")
