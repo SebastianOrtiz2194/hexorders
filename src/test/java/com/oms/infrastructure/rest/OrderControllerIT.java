@@ -7,6 +7,9 @@ import com.oms.infrastructure.adapter.input.rest.OrderDTOs;
 import com.oms.infrastructure.adapter.output.persistence.PostgresOrderAdapter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -25,18 +28,22 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -154,6 +161,55 @@ class OrderControllerIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(badRequest)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("unacceptableOrders")
+    @DisplayName("POST /orders - 400 Bad Request, with the reason, for values that cannot be stored")
+    void createOrder_withUnacceptableValues_returns400(String reason, String requestJson) throws Exception {
+        mockMvc.perform(post(BASE_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString(reason)));
+    }
+
+    private static Stream<Arguments> unacceptableOrders() {
+        String item = """
+                {"productId": "P-1", "productName": "Keyboard", "quantity": 1, "unitPrice": 10}""";
+        return Stream.of(
+                arguments("items[0]: Item cannot be null", order("Ada", "null")),
+                arguments("customerName: Customer name cannot exceed 255 characters", order("a".repeat(256), item)),
+                arguments("items[0].productName: Product name cannot be blank",
+                        order("Ada", item.replace("Keyboard", " "))),
+                arguments("items[0].productId: Product ID cannot exceed 255 characters",
+                        order("Ada", item.replace("P-1", "p".repeat(256)))),
+                arguments("items[0].quantity: Quantity cannot exceed 1000000",
+                        order("Ada", item.replace("1,", "1000001,"))),
+                arguments("items[0].unitPrice: Unit price can have up to 8 digits and 2 decimals",
+                        order("Ada", item.replace("10}", "1e18}"))),
+                arguments("items[0].unitPrice: Unit price can have up to 8 digits and 2 decimals",
+                        order("Ada", item.replace("10}", "0.335}"))),
+                arguments("items: The order cannot have more than 100 items",
+                        order("Ada", String.join(",", Collections.nCopies(101, item)))),
+                arguments("Malformed JSON request body", order("Ada", item.replace("\"quantity\"", "\"amount\": 2, \"quantity\""))));
+    }
+
+    private static String order(String customerName, String items) {
+        return "{\"customerName\": \"" + customerName + "\", \"items\": [" + items + "]}";
+    }
+
+    @Test
+    @DisplayName("POST /orders - accepts the largest order that the limits allow")
+    void createOrder_atEveryLimit_returns201() throws Exception {
+        String item = """
+                {"productId": "%s", "productName": "%s", "quantity": 1000000, "unitPrice": 99999999.99}"""
+                .formatted("p".repeat(255), "n".repeat(255));
+
+        mockMvc.perform(post(BASE_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(order("a".repeat(255), String.join(",", Collections.nCopies(100, item)))))
+                .andExpect(status().isCreated());
     }
 
     @Test
