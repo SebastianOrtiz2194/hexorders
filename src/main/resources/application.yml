@@ -82,6 +82,10 @@ management:
       # Shows PostgreSQL and Redis. Kafka is left out: orders are accepted without it.
       show-details: when-authorized
   
+  observations:
+    enable:
+      tasks.scheduled: false # The outbox relay runs twice a second, almost always with nothing to send.
+      spring.security: false # One span per security filter says nothing about an order.
   # ==============================================================
   # TRACING: OpenTelemetry
   # ==============================================================
