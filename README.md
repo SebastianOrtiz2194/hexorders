@@ -15,30 +15,25 @@ The system enforces a strict separation of concerns to maximize maintainability 
 
 ---
 
-## Setup & Local Execution
+## Run It
 
-To bootstrap the application locally, ensure your environment meets the following prerequisites:
-- **Java 21**
-- **Docker** & **Docker Compose**
-- **Maven** (optional if utilizing the internal wrapper)
-
-### 1. Environment Variables (optional)
-The project runs on your machine without any configuration: `./mvnw spring-boot:run` uses the `local` profile, which has credentials for development.
-
-To change a value, such as a port or a password, create a `.env` file in the project root. Docker Compose and the `local` profile both read it, and Git ignores it. The names of the variables are in `docker-compose.yml` and `src/main/resources/application.yml`.
-
-### 2. Bootstrapping Attached Resources (Docker Compose)
-Launch the required local infrastructure, comprising PostgreSQL, Redis, Kafka, Zookeeper, and Jaeger:
+### Everything with Docker
 ```bash
 docker compose up -d
 ```
-> Quickly verify your containers' health statuses with `docker compose ps`.
+This builds the application and starts it with PostgreSQL, Redis, Kafka, Kafka UI and Jaeger. The first time takes a few minutes. The API is at `http://localhost:8080`, and its documentation at `http://localhost:8080/swagger-ui.html`.
 
-### 3. Run the Spring Boot Application
+### The Application from the Source
+For development, start only what the application needs. This way needs **Java 21**:
 ```bash
-./mvnw clean install
+docker compose up -d postgres redis kafka jaeger
 ./mvnw spring-boot:run
 ```
+
+### Configuration (optional)
+Nothing needs to be configured on your machine: both ways use the `local` profile, which has credentials for development.
+
+To change a value, such as a port or a password, create a `.env` file in the project root. Docker Compose and the `local` profile both read it, and Git ignores it. The names of the variables are in `docker-compose.yml` and `src/main/resources/application.yml`.
 
 ---
 
