@@ -43,7 +43,9 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:oms_redis_pass}
-      timeout: 2000 # Connection timeout in milliseconds.
+      # The cache is only a shortcut, so a request does not wait long for it.
+      timeout: 1s
+      connect-timeout: 1s
   
   # ==============================================================
   # ASYNCHRONOUS MESSAGING: Kafka
