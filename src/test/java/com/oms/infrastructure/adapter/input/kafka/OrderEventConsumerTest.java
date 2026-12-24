@@ -56,6 +56,7 @@ class OrderEventConsumerTest {
                 "PENDING",
                 java.time.LocalDateTime.now(),
                 java.time.LocalDateTime.now(),
+                3L,
                 java.util.Collections.emptyList()
         );
     }
@@ -86,6 +87,7 @@ class OrderEventConsumerTest {
             assertThat(cached.getCustomerName()).isEqualTo(event.customerName());
             assertThat(cached.getStatus()).isEqualTo(OrderStatus.PENDING);
             assertThat(cached.getTotalAmount()).isEqualByComparingTo(new BigDecimal("300.00"));
+            assertThat(cached.getVersion()).isEqualTo(3L);
         }
 
         @Test
@@ -99,6 +101,7 @@ class OrderEventConsumerTest {
                     "CONFIRMED",
                     java.time.LocalDateTime.now(),
                     java.time.LocalDateTime.now(),
+                    3L,
                     java.util.Collections.emptyList()
             );
 
@@ -141,6 +144,7 @@ class OrderEventConsumerTest {
                     "PENDING",
                     java.time.LocalDateTime.now(),
                     java.time.LocalDateTime.now(),
+                    3L,
                     java.util.Collections.emptyList()
             );
 
@@ -162,6 +166,7 @@ class OrderEventConsumerTest {
                     "PENDING",
                     java.time.LocalDateTime.now(),
                     java.time.LocalDateTime.now(),
+                    3L,
                     java.util.Collections.emptyList()
             );
 
@@ -183,6 +188,7 @@ class OrderEventConsumerTest {
                     null,
                     java.time.LocalDateTime.now(),
                     java.time.LocalDateTime.now(),
+                    3L,
                     java.util.Collections.emptyList()
             );
 
@@ -204,6 +210,7 @@ class OrderEventConsumerTest {
                     "INVALID_STATUS",
                     java.time.LocalDateTime.now(),
                     java.time.LocalDateTime.now(),
+                    3L,
                     java.util.Collections.emptyList()
             );
 

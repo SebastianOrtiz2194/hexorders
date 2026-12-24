@@ -3,10 +3,6 @@ package com.oms.infrastructure.fullstack;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.oms.infrastructure.config.KafkaConfig;
 import com.oms.support.FullStackTest;
-import org.apache.kafka.clients.producer.KafkaProducer;
-import org.apache.kafka.clients.producer.ProducerConfig;
-import org.apache.kafka.clients.producer.ProducerRecord;
-import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,7 +11,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Duration;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,7 +34,9 @@ class UnreadableEventIT extends FullStackTest {
     @DisplayName("an unreadable message goes to the dead-letter topic unchanged, and later events are still processed")
     void unreadableMessage_isSetAsideWithoutBlockingTheTopic() throws Exception {
         String unreadable = "not json " + UUID.randomUUID();
-        sendToEveryPartition(unreadable);
+        for (int partition = 0; partition < 3; partition++) {
+            send(KafkaConfig.ORDER_EVENTS_TOPIC, partition, null, unreadable);
+        }
 
         String id = createOrder();
 
@@ -48,15 +45,6 @@ class UnreadableEventIT extends FullStackTest {
                 assertThat(recordsOn(KafkaConfig.ORDER_EVENTS_DLT))
                         .filteredOn(record -> unreadable.equals(record.value()))
                         .hasSize(3));
-    }
-
-    private static void sendToEveryPartition(String value) {
-        Map<String, Object> properties = Map.of(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
-        try (var producer = new KafkaProducer<>(properties, new StringSerializer(), new StringSerializer())) {
-            for (int partition = 0; partition < 3; partition++) {
-                producer.send(new ProducerRecord<>(KafkaConfig.ORDER_EVENTS_TOPIC, partition, null, value));
-            }
-        }
     }
 
     private String createOrder() throws Exception {

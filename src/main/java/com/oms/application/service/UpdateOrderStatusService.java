@@ -25,7 +25,7 @@ public class UpdateOrderStatusService implements UpdateOrderStatusUseCase {
 
         Order saved = orderRepository.save(order);
 
-        orderCachePort.evict(id);
+        orderCachePort.save(saved);
 
         return saved;
     }

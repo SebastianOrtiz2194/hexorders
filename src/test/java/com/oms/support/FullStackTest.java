@@ -3,8 +3,12 @@ package com.oms.support;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -19,6 +23,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
 
 /**
  * Runs the whole application against real PostgreSQL, Kafka and Redis. The containers start once
@@ -67,5 +72,15 @@ public abstract class FullStackTest {
             }
         }
         return records;
+    }
+
+    /** Writes a message to a topic as it is and returns its offset. */
+    protected static long send(String topic, int partition, String key, String value) {
+        Map<String, Object> properties = Map.of(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
+        try (var producer = new KafkaProducer<>(properties, new StringSerializer(), new StringSerializer())) {
+            return producer.send(new ProducerRecord<>(topic, partition, key, value)).get().offset();
+        } catch (InterruptedException | ExecutionException e) {
+            throw new IllegalStateException("Could not send the message", e);
+        }
     }
 }

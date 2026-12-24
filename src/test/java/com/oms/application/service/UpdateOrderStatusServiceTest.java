@@ -23,7 +23,7 @@ import static org.mockito.Mockito.*;
 
 /**
  * Unit tests for UpdateOrderStatusService.
- * Validates command orchestration, authoritative repository read, domain state transition, and cache eviction.
+ * Validates command orchestration, authoritative repository read, domain state transition, and cache update.
  */
 @ExtendWith(MockitoExtension.class)
 class UpdateOrderStatusServiceTest {
@@ -51,8 +51,8 @@ class UpdateOrderStatusServiceTest {
     }
 
     @Test
-    @DisplayName("updateStatus() successfully transitions state, saves to repository, and evicts cache")
-    void shouldUpdateStatusAndEvictCache() {
+    @DisplayName("updateStatus() successfully transitions state, saves to repository, and caches the new order")
+    void shouldUpdateStatusAndCacheTheNewOrder() {
         // Arrange
         when(orderRepository.findById(orderId)).thenReturn(Optional.of(dummyOrder));
         when(orderRepository.save(any(Order.class))).thenAnswer(i -> i.getArgument(0));
@@ -64,7 +64,7 @@ class UpdateOrderStatusServiceTest {
         assertEquals(OrderStatus.CONFIRMED, result.getStatus());
         verify(orderRepository, times(1)).findById(orderId);
         verify(orderRepository, times(1)).save(any(Order.class));
-        verify(orderCachePort, times(1)).evict(orderId);
+        verify(orderCachePort, times(1)).save(result);
     }
 
     @Test
@@ -79,11 +79,11 @@ class UpdateOrderStatusServiceTest {
 
         verify(orderRepository, times(1)).findById(orderId);
         verify(orderRepository, never()).save(any());
-        verify(orderCachePort, never()).evict(any());
+        verify(orderCachePort, never()).save(any());
     }
 
     @Test
-    @DisplayName("updateStatus() throws InvalidOrderException on invalid transition without saving or evicting")
+    @DisplayName("updateStatus() throws InvalidOrderException on invalid transition without saving or caching")
     void shouldThrowExceptionOnInvalidTransition() {
         // Arrange: dummyOrder is in PENDING, and PENDING cannot transition directly to DELIVERED
         when(orderRepository.findById(orderId)).thenReturn(Optional.of(dummyOrder));
@@ -94,11 +94,11 @@ class UpdateOrderStatusServiceTest {
 
         verify(orderRepository, times(1)).findById(orderId);
         verify(orderRepository, never()).save(any());
-        verify(orderCachePort, never()).evict(any());
+        verify(orderCachePort, never()).save(any());
     }
 
     @Test
-    @DisplayName("updateStatus() never reads the cache: an order cached from Kafka has no version, so saving it would fail as a duplicate insert")
+    @DisplayName("updateStatus() never reads the cache: the cached copy can be older than the stored order")
     void shouldNotReadTheOrderFromTheCache() {
         when(orderRepository.findById(orderId)).thenReturn(Optional.of(dummyOrder));
         when(orderRepository.save(any(Order.class))).thenAnswer(i -> i.getArgument(0));
