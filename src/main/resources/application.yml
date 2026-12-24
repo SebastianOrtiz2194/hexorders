@@ -42,10 +42,8 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_HOST:localhost}:${KAFKA_PORT:9092}
     producer:
-      # Serialization strategy: Key is a String (Order ID), 
-      # Value is JSON (the OrderCreated event payload).
+      # The key is the order ID. The value serializer is set in KafkaConfig.
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       properties:
         spring.json.add.type.headers: true # Includes type headers to help consumers identify the class to parse.
     consumer:
@@ -53,8 +51,10 @@ spring:
       group-id: oms-consumer-group
       auto-offset-reset: earliest # If no previous offset exists, start from the beginning of the topic.
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      # Hands an unreadable message to the error handler instead of failing on it forever.
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
       properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
         spring.json.trusted.packages: "com.oms.domain.event"
  
 # ==============================================================

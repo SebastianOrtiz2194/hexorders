@@ -3,14 +3,23 @@ package com.oms.infrastructure.config;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.common.serialization.ByteArraySerializer;
+import org.apache.kafka.common.serialization.Serializer;
+import org.springframework.boot.autoconfigure.kafka.DefaultKafkaProducerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.support.serializer.DelegatingByTypeSerializer;
+import org.springframework.kafka.support.serializer.JsonSerializer;
 import org.springframework.util.backoff.FixedBackOff;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Centralized Kafka Configuration: includes topic definitions, error handling, 
@@ -75,6 +84,24 @@ public class KafkaConfig {
     // ===================================================================
     // ERROR HANDLING & DLQ
     // ===================================================================
+
+    /**
+     * Sends an unreadable message to the DLT with its original bytes. The JSON serializer
+     * would turn them into a Base64 string.
+     */
+    @Bean
+    public DefaultKafkaProducerFactoryCustomizer rawBytesProducerCustomizer() {
+        return KafkaConfig::sendBytesUnchanged;
+    }
+
+    private static <K, V> void sendBytesUnchanged(DefaultKafkaProducerFactory<K, V> producerFactory) {
+        Map<Class<?>, Serializer<?>> serializers = new LinkedHashMap<>();
+        serializers.put(byte[].class, new ByteArraySerializer());
+        serializers.put(Object.class, new JsonSerializer<>());
+        @SuppressWarnings("unchecked")
+        Serializer<V> byType = (Serializer<V>) (Serializer<?>) new DelegatingByTypeSerializer(serializers, true);
+        producerFactory.setValueSerializer(byType);
+    }
 
     /**
      * Configures the {@link DeadLetterPublishingRecoverer} to route failing messages 
