@@ -91,10 +91,10 @@ curl -X POST http://localhost:8080/api/v1/orders \
   ]
 }'
 ```
-**System Effects:** 
-- Transacts and persists data immutably in PostgreSQL.
-- Broadcasts the `OrderCreatedEvent` payload into the `order-events` Kafka topic.
-- The downstream Kafka consumer intercepts the event to perform an automatic **Cache Warm-Up**, instantly storing the order entity within Redis.
+**System Effects:**
+- Stores the order and its `OrderCreatedEvent` in PostgreSQL in one transaction (transactional outbox).
+- A background relay sends the event to the `order-events` Kafka topic. If Kafka is down, the order is still accepted and the event is sent once Kafka is back. An event can arrive more than once, never zero times.
+- A Kafka consumer reads the event and puts the order in Redis, so the first read already comes from the cache.
 
 **Expected Response (201 Created):**
 ```json

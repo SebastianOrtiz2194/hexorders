@@ -37,7 +37,9 @@ import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -77,7 +79,7 @@ class OrderControllerIT {
     @MockBean
     private OrderCachePort orderCachePort;
 
-    /** Mocked Kafka publisher to avoid broker interaction overhead. */
+    /** Mocked so that no event waits for a Kafka that these tests do not start. */
     @MockBean
     private OrderEventPublisherPort orderEventPublisherPort;
 
@@ -152,6 +154,20 @@ class OrderControllerIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(badRequest)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("POST /orders - saves nothing when the event cannot be stored")
+    void createOrder_whenEventCannotBeStored_savesNothing() throws Exception {
+        long ordersBefore = postgresOrderAdapter.findAll(0, 1).totalElements();
+        doThrow(new IllegalStateException("outbox unavailable")).when(orderEventPublisherPort).publish(any());
+
+        mockMvc.perform(post(BASE_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(buildValidCreateRequest())))
+                .andExpect(status().isInternalServerError());
+
+        assertThat(postgresOrderAdapter.findAll(0, 1).totalElements()).isEqualTo(ordersBefore);
     }
 
     // ─── GET /api/v1/orders/{id} ─────────────────────────────────────────────────
