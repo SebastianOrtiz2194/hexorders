@@ -3,6 +3,7 @@ package com.oms.infrastructure.adapter.output.messaging;
 import com.oms.infrastructure.config.KafkaConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.KafkaException;
@@ -24,6 +25,8 @@ import java.util.concurrent.ExecutionException;
 @Slf4j
 public class OutboxRelay {
 
+    static final String TRACEPARENT = "traceparent";
+
     private static final int BATCH_SIZE = 100;
 
     private final JdbcClient jdbcClient;
@@ -34,7 +37,7 @@ public class OutboxRelay {
     public void sendPendingEvents() {
         // SKIP LOCKED lets several instances run the relay without sending the same event.
         List<OutboxEvent> pending = jdbcClient.sql("""
-                        SELECT id, event_key, payload FROM outbox_events
+                        SELECT id, event_key, payload, traceparent FROM outbox_events
                         ORDER BY id LIMIT :limit FOR UPDATE SKIP LOCKED""")
                 .param("limit", BATCH_SIZE)
                 .query(OutboxEvent.class)
@@ -50,8 +53,7 @@ public class OutboxRelay {
 
     private boolean send(OutboxEvent event) {
         try {
-            kafkaTemplate.send(KafkaConfig.ORDER_EVENTS_TOPIC, event.eventKey(),
-                    event.payload().getBytes(StandardCharsets.UTF_8)).get();
+            kafkaTemplate.send(toRecord(event)).get();
             return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -63,6 +65,15 @@ public class OutboxRelay {
         }
     }
 
-    private record OutboxEvent(long id, String eventKey, String payload) {
+    private static ProducerRecord<String, Object> toRecord(OutboxEvent event) {
+        ProducerRecord<String, Object> message = new ProducerRecord<>(KafkaConfig.ORDER_EVENTS_TOPIC,
+                event.eventKey(), event.payload().getBytes(StandardCharsets.UTF_8));
+        if (event.traceparent() != null) {
+            message.headers().add(TRACEPARENT, event.traceparent().getBytes(StandardCharsets.UTF_8));
+        }
+        return message;
+    }
+
+    private record OutboxEvent(long id, String eventKey, String payload, String traceparent) {
     }
 }

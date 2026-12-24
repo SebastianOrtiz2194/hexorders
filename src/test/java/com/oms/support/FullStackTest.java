@@ -9,6 +9,7 @@ import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -31,6 +32,7 @@ import java.util.concurrent.ExecutionException;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@AutoConfigureObservability
 @WithMockUser(username = "admin", roles = "ADMIN")
 public abstract class FullStackTest {
 

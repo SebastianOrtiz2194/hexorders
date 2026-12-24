@@ -28,9 +28,9 @@ All configuration comes from environment variables, and every variable has a def
 ### 2. Bootstrapping Attached Resources (Docker Compose)
 Launch the required local infrastructure, comprising PostgreSQL, Redis, Kafka, Zookeeper, and Zipkin:
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
-> Quickly verify your containers' health statuses with `docker-compose ps`.
+> Quickly verify your containers' health statuses with `docker compose ps`.
 
 ### 3. Run the Spring Boot Application
 ```bash
@@ -181,19 +181,17 @@ The one exception is the 401 for a missing or invalid token. It has no body, and
 
 ---
 
-## Observability, Telemetry & Tracing
+## Observability
 
-The system is instrumented for advanced, production-ready observability using **Micrometer**, **Prometheus**, and **OpenTelemetry**.
-
-- **Zipkin UI:** Visually inspect distributed traces and latencies across HTTP and Kafka context boundaries at `http://localhost:9411`
-- **Structured Logs:** Logs automatically inject correlation contexts, outputting `traceId` and `spanId` globally (e.g., `[oms, 5f1... , a2b...]`).
-- **Healthcheck & Status:** Check dependency statuses (DB, Redis, Kafka) at `http://localhost:8080/actuator/health`
-- **Prometheus Metrics:** Designed for scraper aggregation, expose system insights at `http://localhost:8080/actuator/prometheus`
-- **Kafka UI:** For deep exploration of topics and consumer groups, visit `http://localhost:8090`
+- **Traces:** Zipkin at `http://localhost:9411` shows each request and, in the same trace, the processing of the event it created. The trace is stored with the event in the outbox, so it is not lost while Kafka is down.
+- **Logs:** every line has the trace and span ID, for example `[hex-orders,5f1c...,a2b0...]`, so a request and its event can be found with one search.
+- **Health:** `http://localhost:8080/actuator/health` checks PostgreSQL and Redis. Kafka is not part of it, because orders are accepted without Kafka.
+- **Metrics:** `http://localhost:8080/actuator/prometheus` has the application metrics in Prometheus format.
+- **Kafka UI:** `http://localhost:8090` shows the topics and their messages.
 
 ---
 
-## Validation & Testing Tools
+## Tests and Tools
 ### Automated Tests
 Run every test with `./mvnw verify`. CI runs the same build on every pull request and every push to `main`.
 - **Unit tests** cover the domain model, the application services, the Kafka consumer, the REST mappers, error handling and JWT authentication. They do not need Docker.
