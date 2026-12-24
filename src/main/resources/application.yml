@@ -54,6 +54,8 @@ spring:
         max.block.ms: 5000
         request.timeout.ms: 5000
         delivery.timeout.ms: 10000
+    listener:
+      observation-enabled: true # Continues the trace of the request that created the event.
     consumer:
       # Consumer Group: Multiple instances sharing a group enable load balancing.
       group-id: oms-consumer-group
@@ -77,7 +79,7 @@ management:
         include: health, info, metrics, prometheus
   endpoint:
     health:
-      show-details: always # Exposes health status for DB, Redis, and Kafka connections.
+      show-details: always # Shows PostgreSQL and Redis. Kafka is left out: orders are accepted without it.
   
   # ==============================================================
   # TRACING: Micrometer + Zipkin
