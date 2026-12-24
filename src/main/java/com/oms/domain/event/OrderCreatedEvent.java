@@ -17,6 +17,7 @@ public record OrderCreatedEvent(
     String status,
     LocalDateTime createdAt,
     LocalDateTime updatedAt,
+    Long version,
     List<OrderItemEvent> items
 ) {
     /**

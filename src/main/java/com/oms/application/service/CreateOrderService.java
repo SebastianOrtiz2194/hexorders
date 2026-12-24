@@ -27,6 +27,7 @@ public class CreateOrderService implements CreateOrderUseCase {
                 savedOrder.getStatus().name(),
                 savedOrder.getCreatedAt(),
                 savedOrder.getUpdatedAt(),
+                savedOrder.getVersion(),
                 savedOrder.getItems().stream()
                         .map(item -> new OrderCreatedEvent.OrderItemEvent(
                                 item.getProductId(),

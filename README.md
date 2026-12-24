@@ -110,7 +110,8 @@ curl -X POST http://localhost:8080/api/v1/orders \
 ```
 
 ### 2. Fetch Order Details (by UUID)
-Retrieves a specific order. Implements the _Cache-Aside_ pattern. It attempts to resolve from **Redis** first (which should be pre-warmed), falling back to PostgreSQL seamlessly if a cache-miss or disconnection occurs.
+Returns one order from **Redis**, or from PostgreSQL when it is not cached or Redis is down (cache-aside).
+
 **Request:**
 ```bash
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/orders/{UUID}
@@ -150,6 +151,8 @@ curl -X PATCH http://localhost:8080/api/v1/orders/{UUID}/status \
 -d '{"status": "CONFIRMED"}'
 ```
 If another request changes the order while this one is being processed, the API returns **409 Conflict** and leaves the order as the other request left it (optimistic locking on a `version` column). Fetch the order again and retry.
+
+The new status is written to Redis too. The cache never replaces an order with an older version of it, so an event that arrives late cannot bring an old status back.
 
 ---
 

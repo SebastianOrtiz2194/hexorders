@@ -65,6 +65,7 @@ public class OrderEventConsumer {
                 .totalAmount(event.totalAmount())
                 .createdAt(event.createdAt())
                 .updatedAt(event.updatedAt())
+                .version(event.version())
                 .items(items)
                 .build();
     }

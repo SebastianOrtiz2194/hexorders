@@ -5,11 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.oms.infrastructure.config.KafkaConfig;
 import com.oms.support.FullStackTest;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
+import org.springframework.kafka.test.utils.KafkaTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Duration;
@@ -20,7 +22,6 @@ import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class OrderLifecycleIT extends FullStackTest {
@@ -66,15 +67,44 @@ class OrderLifecycleIT extends FullStackTest {
         String id = createOrder();
         cachedStatusOnceStored(id);
 
+        confirm(id);
+
+        assertThat(readStatus(id)).isEqualTo("CONFIRMED");
+        assertThat(cachedStatusOnceStored(id)).isEqualTo("CONFIRMED");
+    }
+
+    @Test
+    @DisplayName("an event that arrives after a status change does not bring the old status back")
+    void lateEvent_doesNotReplaceANewerOrder() throws Exception {
+        String id = createOrder();
+        cachedStatusOnceStored(id);
+        ConsumerRecord<String, String> event = eventsOf(id).get(0);
+        confirm(id);
+
+        long offset = send(event.topic(), event.partition(), event.key(), event.value());
+        await().atMost(EVENT_TIMEOUT).until(() -> committedOffset(event.partition()) > offset);
+
+        assertThat(readStatus(id)).isEqualTo("CONFIRMED");
+    }
+
+    private void confirm(String id) throws Exception {
         mockMvc.perform(patch("/api/v1/orders/{id}/status", id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"CONFIRMED\"}"))
                 .andExpect(status().isOk());
+    }
 
-        mockMvc.perform(get("/api/v1/orders/{id}", id))
+    private String readStatus(String id) throws Exception {
+        String response = mockMvc.perform(get("/api/v1/orders/{id}", id))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("CONFIRMED"));
-        assertThat(cachedStatusOnceStored(id)).isEqualTo("CONFIRMED");
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).get("status").asText();
+    }
+
+    private static long committedOffset(int partition) throws Exception {
+        OffsetAndMetadata committed = KafkaTestUtils.getCurrentOffset(
+                KAFKA.getBootstrapServers(), "oms-consumer-group", KafkaConfig.ORDER_EVENTS_TOPIC, partition);
+        return committed == null ? 0 : committed.offset();
     }
 
     private String createOrder() throws Exception {
