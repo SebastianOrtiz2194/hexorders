@@ -18,7 +18,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.kafka.ConfluentKafkaContainer;
+import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.lifecycle.Startables;
 
 import java.time.Duration;
@@ -41,7 +41,7 @@ public abstract class FullStackTest {
     private static final int REDIS_PORT = 6379;
 
     protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
-    protected static final ConfluentKafkaContainer KAFKA = new ConfluentKafkaContainer("confluentinc/cp-kafka:7.5.3");
+    protected static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.3.2");
     protected static final GenericContainer<?> REDIS =
             new GenericContainer<>("redis:7-alpine").withExposedPorts(REDIS_PORT);
 
