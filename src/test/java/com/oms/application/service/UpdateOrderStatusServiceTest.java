@@ -55,7 +55,7 @@ class UpdateOrderStatusServiceTest {
     void shouldUpdateStatusAndCacheTheNewOrder() {
         // Arrange
         when(orderRepository.findById(orderId)).thenReturn(Optional.of(dummyOrder));
-        when(orderRepository.save(any(Order.class))).thenAnswer(i -> i.getArgument(0));
+        when(orderRepository.updateStatus(any(Order.class))).thenAnswer(i -> i.getArgument(0));
 
         // Act
         Order result = updateOrderStatusService.updateStatus(orderId, OrderStatus.CONFIRMED);
@@ -63,7 +63,7 @@ class UpdateOrderStatusServiceTest {
         // Assert
         assertEquals(OrderStatus.CONFIRMED, result.getStatus());
         verify(orderRepository, times(1)).findById(orderId);
-        verify(orderRepository, times(1)).save(any(Order.class));
+        verify(orderRepository, times(1)).updateStatus(any(Order.class));
         verify(orderCachePort, times(1)).save(result);
     }
 
@@ -78,7 +78,7 @@ class UpdateOrderStatusServiceTest {
                 () -> updateOrderStatusService.updateStatus(orderId, OrderStatus.CONFIRMED));
 
         verify(orderRepository, times(1)).findById(orderId);
-        verify(orderRepository, never()).save(any());
+        verify(orderRepository, never()).updateStatus(any());
         verify(orderCachePort, never()).save(any());
     }
 
@@ -93,7 +93,7 @@ class UpdateOrderStatusServiceTest {
                 () -> updateOrderStatusService.updateStatus(orderId, OrderStatus.DELIVERED));
 
         verify(orderRepository, times(1)).findById(orderId);
-        verify(orderRepository, never()).save(any());
+        verify(orderRepository, never()).updateStatus(any());
         verify(orderCachePort, never()).save(any());
     }
 
@@ -101,7 +101,7 @@ class UpdateOrderStatusServiceTest {
     @DisplayName("updateStatus() never reads the cache: the cached copy can be older than the stored order")
     void shouldNotReadTheOrderFromTheCache() {
         when(orderRepository.findById(orderId)).thenReturn(Optional.of(dummyOrder));
-        when(orderRepository.save(any(Order.class))).thenAnswer(i -> i.getArgument(0));
+        when(orderRepository.updateStatus(any(Order.class))).thenAnswer(i -> i.getArgument(0));
 
         updateOrderStatusService.updateStatus(orderId, OrderStatus.CONFIRMED);
 

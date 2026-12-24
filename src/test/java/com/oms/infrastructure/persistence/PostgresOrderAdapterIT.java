@@ -6,6 +6,9 @@ import com.oms.domain.model.Order;
 import com.oms.domain.model.OrderItem;
 import com.oms.domain.model.OrderStatus;
 import com.oms.infrastructure.adapter.output.persistence.PostgresOrderAdapter;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +23,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,6 +36,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 /**
  * Integration Test — Persistence Layer.
@@ -66,6 +71,12 @@ class PostgresOrderAdapterIT {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
+        // No Kafka runs here. Without this, the context waits for it at the start and at the end.
+        registry.add("spring.kafka.listener.auto-startup", () -> "false");
+        registry.add("spring.kafka.admin.auto-create", () -> "false");
+        // The relay runs once and not again, so it does not wait for the stopped database at the end.
+        registry.add("oms.outbox.poll-interval-ms", () -> "3600000");
+        registry.add("spring.jpa.properties.hibernate.generate_statistics", () -> "true");
     }
 
     /** Mocks the Redis cache adapter to simulate cache misses. */
@@ -78,6 +89,9 @@ class PostgresOrderAdapterIT {
 
     @Autowired
     private PostgresOrderAdapter postgresOrderAdapter;
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
 
     // ─── Factory Methods ────────────────────────────────────────────────────────
 
@@ -178,34 +192,70 @@ class PostgresOrderAdapterIT {
 
     private Order confirm(Order order) {
         order.updateStatus(OrderStatus.CONFIRMED);
-        return postgresOrderAdapter.save(order);
+        return postgresOrderAdapter.updateStatus(order);
     }
 
     @Test
-    @DisplayName("save() updates the status of an existing order")
-    void save_shouldUpdateOrderStatus() {
+    @DisplayName("findAll() loads the items of the whole page with one query")
+    void findAll_shouldNotQueryTheItemsOfEachOrder() {
+        for (int i = 0; i < 20; i++) {
+            postgresOrderAdapter.save(buildSampleOrder());
+        }
+        Statistics statistics = freshStatistics();
+
+        var result = postgresOrderAdapter.findAll(0, 20);
+
+        assertThat(result.content()).hasSize(20).allSatisfy(order -> assertThat(order.getItems()).hasSize(1));
+        assertThat(statistics.getPrepareStatementCount())
+                .as("orders, total count and items").isLessThanOrEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("updateStatus() changes the order with one statement and leaves its items alone")
+    void updateStatus_shouldNotTouchTheItems() {
+        Order order = postgresOrderAdapter.save(buildSampleOrder());
+        order.updateStatus(OrderStatus.CONFIRMED);
+        Statistics statistics = freshStatistics();
+
+        postgresOrderAdapter.updateStatus(order);
+
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+        assertThat(postgresOrderAdapter.findById(order.getId()).orElseThrow().getItems()).hasSize(1);
+    }
+
+    private Statistics freshStatistics() {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+        return statistics;
+    }
+
+    @Test
+    @DisplayName("updateStatus() stores the new status and when it changed")
+    void updateStatus_shouldStoreTheNewStatus() {
         // Given
         Order saved = postgresOrderAdapter.save(buildSampleOrder());
         saved.updateStatus(OrderStatus.CONFIRMED);
 
         // When
-        Order updated = postgresOrderAdapter.save(saved);
+        postgresOrderAdapter.updateStatus(saved);
 
         // Then
-        assertThat(updated.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+        Order stored = postgresOrderAdapter.findById(saved.getId()).orElseThrow();
+        assertThat(stored.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+        assertThat(stored.getUpdatedAt()).isCloseTo(saved.getUpdatedAt(), within(1, ChronoUnit.MILLIS));
     }
 
     @Test
-    @DisplayName("save() returns the new version, so the returned order can be saved again")
-    void save_shouldReturnNewVersion() {
+    @DisplayName("updateStatus() returns the new version, so the returned order can be updated again")
+    void updateStatus_shouldReturnNewVersion() {
         // Given
         Order order = postgresOrderAdapter.save(buildSampleOrder());
 
         // When
         order.updateStatus(OrderStatus.CONFIRMED);
-        Order confirmed = postgresOrderAdapter.save(order);
+        Order confirmed = postgresOrderAdapter.updateStatus(order);
         confirmed.updateStatus(OrderStatus.SHIPPED);
-        Order shipped = postgresOrderAdapter.save(confirmed);
+        Order shipped = postgresOrderAdapter.updateStatus(confirmed);
 
         // Then
         assertThat(confirmed.getVersion()).isEqualTo(1);
@@ -214,8 +264,8 @@ class PostgresOrderAdapterIT {
     }
 
     @Test
-    @DisplayName("save() rejects an order that was updated after it was loaded")
-    void save_whenOrderIsStale_shouldRejectAndKeepFirstUpdate() {
+    @DisplayName("updateStatus() rejects an order that was updated after it was loaded")
+    void updateStatus_whenOrderIsStale_shouldRejectAndKeepFirstUpdate() {
         // Given: two copies of the same order, loaded before either one is saved
         UUID id = postgresOrderAdapter.save(buildSampleOrder()).getId();
         Order firstCopy = postgresOrderAdapter.findById(id).orElseThrow();
@@ -224,10 +274,10 @@ class PostgresOrderAdapterIT {
         staleCopy.updateStatus(OrderStatus.CONFIRMED);
 
         // When
-        postgresOrderAdapter.save(firstCopy);
+        postgresOrderAdapter.updateStatus(firstCopy);
 
-        // Then: the second save is rejected instead of bringing a cancelled order back
-        assertThatThrownBy(() -> postgresOrderAdapter.save(staleCopy))
+        // Then: the second update is rejected instead of bringing a cancelled order back
+        assertThatThrownBy(() -> postgresOrderAdapter.updateStatus(staleCopy))
                 .isInstanceOf(OptimisticLockingFailureException.class);
 
         Order stored = postgresOrderAdapter.findById(id).orElseThrow();
@@ -236,9 +286,9 @@ class PostgresOrderAdapterIT {
     }
 
     @Test
-    @DisplayName("save() lets exactly one of two simultaneous updates through")
-    void save_whenTwoUpdatesRunAtTheSameTime_shouldAcceptOnlyOne() throws Exception {
-        // Given: both threads hold a loaded copy before either one saves
+    @DisplayName("updateStatus() lets exactly one of two simultaneous updates through")
+    void updateStatus_whenTwoUpdatesRunAtTheSameTime_shouldAcceptOnlyOne() throws Exception {
+        // Given: both threads hold a loaded copy before either one writes
         UUID id = postgresOrderAdapter.save(buildSampleOrder()).getId();
         CyclicBarrier bothLoaded = new CyclicBarrier(2);
 
@@ -270,7 +320,7 @@ class PostgresOrderAdapterIT {
             Order order = postgresOrderAdapter.findById(id).orElseThrow();
             order.updateStatus(newStatus);
             barrier.await(10, TimeUnit.SECONDS);
-            return postgresOrderAdapter.save(order).getStatus();
+            return postgresOrderAdapter.updateStatus(order).getStatus();
         };
     }
 }
