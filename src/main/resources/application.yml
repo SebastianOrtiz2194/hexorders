@@ -79,7 +79,8 @@ management:
         include: health, info, metrics, prometheus
   endpoint:
     health:
-      show-details: always # Shows PostgreSQL and Redis. Kafka is left out: orders are accepted without it.
+      # Shows PostgreSQL and Redis. Kafka is left out: orders are accepted without it.
+      show-details: when-authorized
   
   # ==============================================================
   # TRACING: Micrometer + Zipkin
@@ -92,22 +93,19 @@ management:
       endpoint: ${ZIPKIN_URL:http://localhost:9411}/api/v2/spans
 
 # ==============================================================
-# SECURITY: JWT (OAuth2 Resource Server)
+# SECURITY
 # ==============================================================
-# The API validates stateless Bearer JWTs (HS256) on every request.
-# Tokens are issued via POST /api/v1/auth/token using the seeded
-# admin credentials below (local prototype only — in production,
-# delegate issuance to an IdP such as Keycloak/Auth0).
+# The credentials have no default here, so the application does not start without them.
+# The "local" profile has values for development.
 oms:
   outbox:
     poll-interval-ms: ${OMS_OUTBOX_POLL_INTERVAL_MS:500}
   security:
-    username: ${OMS_SECURITY_USER:admin}
-    password: ${OMS_SECURITY_PASS:admin123}
+    username: ${OMS_SECURITY_USER:}
+    password: ${OMS_SECURITY_PASS:}
     jwt:
       issuer: ${OMS_JWT_ISSUER:oms}
-      # Dev-only default. MUST be overridden with a strong secret (min. 32 bytes) in any real environment.
-      secret: ${OMS_JWT_SECRET:oms-dev-only-secret-do-not-use-in-production-0123456789}
+      secret: ${OMS_JWT_SECRET:}
       expiration-minutes: ${OMS_JWT_EXPIRATION_MINUTES:60}
 
 # ==============================================================

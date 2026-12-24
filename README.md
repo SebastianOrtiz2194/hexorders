@@ -23,7 +23,9 @@ To bootstrap the application locally, ensure your environment meets the followin
 - **Maven** (optional if utilizing the internal wrapper)
 
 ### 1. Environment Variables (optional)
-All configuration comes from environment variables, and every variable has a default for local development, so the project runs without extra setup. To override a value (ports, database credentials, the JWT secret), create a `.env` file in the project root; Docker Compose reads it automatically. The variable names are in `docker-compose.yml` and `src/main/resources/application.yml`. `.env` is ignored by Git.
+The project runs on your machine without any configuration: `./mvnw spring-boot:run` uses the `local` profile, which has credentials for development.
+
+To change a value, such as a port or a password, create a `.env` file in the project root. Docker Compose and the `local` profile both read it, and Git ignores it. The names of the variables are in `docker-compose.yml` and `src/main/resources/application.yml`.
 
 ### 2. Bootstrapping Attached Resources (Docker Compose)
 Launch the required local infrastructure, comprising PostgreSQL, Redis, Kafka, Zookeeper, and Zipkin:
@@ -67,7 +69,17 @@ TOKEN=<paste access_token here>
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/orders
 ```
 
-> **Configuration (12-Factor):** The seeded admin user, signing secret, issuer, and token TTL are fully externalized. Override them via `OMS_SECURITY_USER`, `OMS_SECURITY_PASS`, `OMS_JWT_SECRET` (min. 32 bytes), `OMS_JWT_ISSUER`, and `OMS_JWT_EXPIRATION_MINUTES`. The committed defaults exist for local development only; in production, delegate token issuance to a dedicated IdP (e.g., Keycloak, Auth0) and point the resource server's decoder at its JWK endpoint.
+### 3. Credentials Outside Your Machine
+Without the `local` profile, the application needs its own credentials and does not start until it has them:
+
+| Variable | Value |
+|---|---|
+| `OMS_SECURITY_USER`, `OMS_SECURITY_PASS` | The credentials of the only user |
+| `OMS_JWT_SECRET` | Signs the tokens, at least 32 bytes |
+| `OMS_JWT_ISSUER` | Optional, `oms` by default. Tokens of another issuer are rejected |
+| `OMS_JWT_EXPIRATION_MINUTES` | Optional, `60` by default |
+
+A real deployment would leave the tokens to an identity provider, such as Keycloak, and check them with its public key.
 
 ---
 
@@ -185,8 +197,8 @@ The one exception is the 401 for a missing or invalid token. It has no body, and
 
 - **Traces:** Zipkin at `http://localhost:9411` shows each request and, in the same trace, the processing of the event it created. The trace is stored with the event in the outbox, so it is not lost while Kafka is down.
 - **Logs:** every line has the trace and span ID, for example `[hex-orders,5f1c...,a2b0...]`, so a request and its event can be found with one search.
-- **Health:** `http://localhost:8080/actuator/health` checks PostgreSQL and Redis. Kafka is not part of it, because orders are accepted without Kafka.
-- **Metrics:** `http://localhost:8080/actuator/prometheus` has the application metrics in Prometheus format.
+- **Health:** `http://localhost:8080/actuator/health` is public and says whether PostgreSQL and Redis are up. With a login it shows each one. Kafka is not part of it, because orders are accepted without Kafka.
+- **Metrics:** `http://localhost:8080/actuator/prometheus` has the application metrics in Prometheus format. It needs a token, or the username and password with Basic authentication, which Prometheus supports.
 - **Kafka UI:** `http://localhost:8090` shows the topics and their messages.
 
 ---

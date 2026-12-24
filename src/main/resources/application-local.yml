@@ -1,0 +1,11 @@
+# For development on your own machine. ./mvnw spring-boot:run uses this profile.
+spring:
+  config:
+    import: "optional:file:.env[.properties]" # The same file that Docker Compose reads.
+
+oms:
+  security:
+    username: ${OMS_SECURITY_USER:admin}
+    password: ${OMS_SECURITY_PASS:admin123}
+    jwt:
+      secret: ${OMS_JWT_SECRET:local-development-secret-0123456789abcdef}

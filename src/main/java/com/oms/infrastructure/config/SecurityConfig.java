@@ -1,9 +1,10 @@
 package com.oms.infrastructure.config;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -20,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
@@ -30,78 +32,65 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Application Security Configuration.
- *
- * <p>The API operates as a stateless <b>OAuth2 Resource Server</b>: clients must present a
- * signed JWT (HMAC-SHA256) via the {@code Authorization: Bearer} header on every request.
- * Tokens are obtained from the public {@code POST /api/v1/auth/token} endpoint using valid
- * user credentials.</p>
- *
- * <p>Swagger documentation and Actuator endpoints remain publicly accessible.</p>
+ * The API is a stateless OAuth2 resource server: every request brings a signed JWT, which
+ * {@code POST /api/v1/auth/token} issues in exchange for the credentials of the only user.
  */
 @Configuration
 @EnableWebSecurity
+@EnableConfigurationProperties(SecurityProperties.class)
 public class SecurityConfig {
 
-    @Value("${oms.security.username}")
-    private String username;
-
-    @Value("${oms.security.password}")
-    private String password;
-
+    /** Accepts Basic authentication as well, because Prometheus cannot renew a token. */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        http
-            // Disable CSRF: the API is stateless and authenticates via Bearer tokens, not cookies.
-            .csrf(AbstractHttpConfigurer::disable)
-            // No HTTP session is created or consulted; every request is authenticated by its JWT.
-            .sessionManagement(session ->
-                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(auth -> auth
-                // Token issuance endpoint: publicly accessible (credentials are exchanged here).
-                .requestMatchers("/api/v1/auth/token").permitAll()
-                // Swagger Documentation endpoints: publicly accessible.
-                .requestMatchers(
-                    "/v3/api-docs/**",
-                    "/swagger-ui/**",
-                    "/swagger-ui.html"
-                ).permitAll()
-                // Actuator endpoints: accessible for monitoring purposes.
-                .requestMatchers("/actuator/**").permitAll()
-                // All other API requests: require a valid JWT.
-                .anyRequest().authenticated()
-            )
-            .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
-
-        return http.build();
+    @Order(1)
+    public SecurityFilterChain actuatorSecurity(HttpSecurity http) throws Exception {
+        return stateless(http.securityMatcher("/actuator/**"))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/actuator/health").permitAll()
+                        .anyRequest().authenticated())
+                .httpBasic(Customizer.withDefaults())
+                .build();
     }
 
-    /**
-     * Symmetric signing key (HS256) derived from the externalized secret.
-     * In production, asymmetric keys (RSA/EC) exposed via a JWK endpoint are preferred.
-     */
     @Bean
-    public SecretKey jwtSecretKey(@Value("${oms.security.jwt.secret}") String secret) {
-        return new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+    @Order(2)
+    public SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
+        return stateless(http)
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/v1/auth/token").permitAll()
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        .anyRequest().authenticated())
+                .build();
     }
 
-    /** Validates the signature and expiration of inbound Bearer tokens. */
-    @Bean
-    public JwtDecoder jwtDecoder(SecretKey jwtSecretKey) {
-        return NimbusJwtDecoder.withSecretKey(jwtSecretKey)
-            .macAlgorithm(MacAlgorithm.HS256)
-            .build();
+    private static HttpSecurity stateless(HttpSecurity http) throws Exception {
+        return http
+                // No cookie carries credentials, so there is nothing for CSRF to abuse.
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
     }
 
-    /** Signs outbound tokens issued by the authentication endpoint. */
+    @Bean
+    public SecretKey jwtSecretKey(SecurityProperties properties) {
+        return new SecretKeySpec(properties.jwt().secret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+    }
+
+    /** Checks the signature, the expiration and the issuer of a token. */
+    @Bean
+    public JwtDecoder jwtDecoder(SecretKey jwtSecretKey, SecurityProperties properties) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
+                .macAlgorithm(MacAlgorithm.HS256)
+                .build();
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.jwt().issuer()));
+        return decoder;
+    }
+
     @Bean
     public JwtEncoder jwtEncoder(SecretKey jwtSecretKey) {
         return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSecretKey));
     }
 
-    /**
-     * Verifies username/password pairs at the token endpoint against the user store.
-     */
     @Bean
     public AuthenticationManager authenticationManager(UserDetailsService userDetailsService,
                                                        PasswordEncoder passwordEncoder) {
@@ -111,17 +100,13 @@ public class SecurityConfig {
         return new ProviderManager(authenticationProvider);
     }
 
-    /**
-     * In-memory user store for demonstration purposes.
-     * In production, this would integrate with a persistent user repository or an external IdP.
-     */
     @Bean
-    public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder) {
+    public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder, SecurityProperties properties) {
         UserDetails user = User.builder()
-            .username(username)
-            .password(passwordEncoder.encode(password))
-            .roles("ADMIN")
-            .build();
+                .username(properties.username())
+                .password(passwordEncoder.encode(properties.password()))
+                .roles("ADMIN")
+                .build();
 
         return new InMemoryUserDetailsManager(user);
     }

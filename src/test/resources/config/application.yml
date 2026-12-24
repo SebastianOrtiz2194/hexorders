@@ -1,0 +1,7 @@
+# Added to the application.yml of the application, not used instead of it.
+oms:
+  security:
+    username: admin
+    password: admin123
+    jwt:
+      secret: test-secret-with-at-least-32-bytes-0123456789
