@@ -24,12 +24,12 @@ spring:
       minimum-idle: 5
   
   jpa:
-    # Display SQL queries during development for debugging purposes.
-    show-sql: true
+    # A request holds a database connection only while it runs a query.
+    open-in-view: false
     properties:
       hibernate:
-        format_sql: true
         hbm2ddl.auto: validate
+        jdbc.batch_size: 50
   
   # ==============================================================
   # CACHE: Redis

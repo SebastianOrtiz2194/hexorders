@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,11 +26,18 @@ public class PostgresOrderAdapter implements OrderRepositoryPort {
     @Override
     @Transactional
     public Order save(Order order) {
-        OrderJpaEntity entity = mapper.toJpaEntity(order);
-        // Flush now so the returned Order carries the new version: Hibernate bumps the
-        // version only when the UPDATE runs, which otherwise waits until commit.
-        OrderJpaEntity savedEntity = jpaRepository.saveAndFlush(entity);
-        return mapper.toDomainModel(savedEntity);
+        return mapper.toDomainModel(jpaRepository.save(mapper.toJpaEntity(order)));
+    }
+
+    @Override
+    @Transactional
+    public Order updateStatus(Order order) {
+        int updated = jpaRepository.updateStatus(
+                order.getId(), order.getVersion(), order.getStatus().name(), order.getUpdatedAt());
+        if (updated == 0) {
+            throw new ObjectOptimisticLockingFailureException(OrderJpaEntity.class, order.getId());
+        }
+        return order.toBuilder().version(order.getVersion() + 1).build();
     }
 
     @Override

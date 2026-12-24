@@ -482,8 +482,7 @@ class OrderControllerIT {
                 createResult.getResponse().getContentAsString(), OrderDTOs.OrderResponse.class);
         String statusUrl = BASE_URL + "/" + created.id() + "/status";
 
-        // And: Right after the first request reads the order, a second request cancels it. It runs on its
-        // own thread because both would share one Hibernate session (open-in-view) on the same thread.
+        // And: Right after the first request reads the order, a second request, on its own thread, cancels it.
         doAnswer(invocation -> {
             Object loaded = invocation.callRealMethod();
             FutureTask<Integer> cancel = new FutureTask<>(() -> mockMvc.perform(patch(statusUrl)

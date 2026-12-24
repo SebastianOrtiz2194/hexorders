@@ -2,6 +2,7 @@ package com.oms.infrastructure.adapter.output.persistence;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -40,6 +41,7 @@ public class OrderJpaEntity {
     @Column(name = "version", nullable = false)
     private Long version;
 
+    @BatchSize(size = 100)
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER, orphanRemoval = true)
     private List<OrderItemJpaEntity> items;
 }
