@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/SebastianOrtiz2194/hexorders/actions/workflows/ci.yml/badge.svg)](https://github.com/SebastianOrtiz2194/hexorders/actions/workflows/ci.yml)
 
-An order management service in **Java 21** and **Spring Boot 3**, structured with **Hexagonal Architecture (Ports and Adapters)** and **Domain-Driven Design**. The domain is plain Java; PostgreSQL, Redis and Kafka sit behind ports.
+An order management service in **Java 21** and **Spring Boot 4**, structured with **Hexagonal Architecture (Ports and Adapters)** and **Domain-Driven Design**. The domain is plain Java; PostgreSQL, Redis and Kafka sit behind ports.
 
 ---
 
@@ -28,7 +28,7 @@ The project runs on your machine without any configuration: `./mvnw spring-boot:
 To change a value, such as a port or a password, create a `.env` file in the project root. Docker Compose and the `local` profile both read it, and Git ignores it. The names of the variables are in `docker-compose.yml` and `src/main/resources/application.yml`.
 
 ### 2. Bootstrapping Attached Resources (Docker Compose)
-Launch the required local infrastructure, comprising PostgreSQL, Redis, Kafka, Zookeeper, and Zipkin:
+Launch the required local infrastructure, comprising PostgreSQL, Redis, Kafka, Zookeeper, and Jaeger:
 ```bash
 docker compose up -d
 ```
@@ -179,11 +179,9 @@ The new status is written to Redis too. The cache never replaces an order with a
 Every error has the same format, [Problem Details (RFC 9457)](https://www.rfc-editor.org/rfc/rfc9457), with the content type `application/problem+json`. Invalid values are listed in `errors`:
 ```json
 {
-  "type": "about:blank",
   "title": "Bad Request",
   "status": 400,
   "detail": "The request has invalid values",
-  "instance": "/api/v1/orders",
   "errors": [
     { "field": "items[0].quantity", "message": "Quantity must be strictly positive" }
   ]
@@ -195,7 +193,7 @@ The one exception is the 401 for a missing or invalid token. It has no body, and
 
 ## Observability
 
-- **Traces:** Zipkin at `http://localhost:9411` shows each request and, in the same trace, the processing of the event it created. The trace is stored with the event in the outbox, so it is not lost while Kafka is down.
+- **Traces:** **OpenTelemetry** sends them to Jaeger. Its page at `http://localhost:16686` shows each request and, in the same trace, the processing of the event it created. The trace is stored with the event in the outbox, so it is not lost while Kafka is down.
 - **Logs:** every line has the trace and span ID, for example `[hex-orders,5f1c...,a2b0...]`, so a request and its event can be found with one search.
 - **Health:** `http://localhost:8080/actuator/health` is public and says whether PostgreSQL and Redis are up. With a login it shows each one. Kafka is not part of it, because orders are accepted without Kafka.
 - **Metrics:** `http://localhost:8080/actuator/prometheus` has the application metrics in Prometheus format. It needs a token, or the username and password with Basic authentication, which Prometheus supports.

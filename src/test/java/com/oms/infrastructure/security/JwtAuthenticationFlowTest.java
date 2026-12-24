@@ -1,7 +1,5 @@
 package com.oms.infrastructure.security;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.oms.application.port.input.CreateOrderUseCase;
 import com.oms.application.port.input.GetOrderUseCase;
 import com.oms.application.port.input.UpdateOrderStatusUseCase;
@@ -15,14 +13,16 @@ import com.oms.infrastructure.config.SecurityProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 
@@ -66,16 +66,16 @@ class JwtAuthenticationFlowTest {
     @Autowired
     private JwtEncoder jwtEncoder;
 
-    @MockBean
+    @MockitoBean
     private CreateOrderUseCase createOrderUseCase;
 
-    @MockBean
+    @MockitoBean
     private GetOrderUseCase getOrderUseCase;
 
-    @MockBean
+    @MockitoBean
     private UpdateOrderStatusUseCase updateOrderStatusUseCase;
 
-    @MockBean
+    @MockitoBean
     private OrderRestMapper orderRestMapper;
 
     // ─── POST /api/v1/auth/token ─────────────────────────────────────────────────
@@ -188,6 +188,6 @@ class JwtAuthenticationFlowTest {
                 .andReturn();
 
         JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
-        return body.get("access_token").asText();
+        return body.get("access_token").asString();
     }
 }

@@ -1,7 +1,5 @@
 package com.oms.infrastructure.fullstack;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.oms.infrastructure.config.KafkaConfig;
 import com.oms.support.FullStackTest;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -13,6 +11,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.kafka.test.utils.KafkaTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.util.List;
@@ -56,8 +56,8 @@ class OrderLifecycleIT extends FullStackTest {
 
         assertThat(events).hasSize(1);
         JsonNode event = objectMapper.readTree(events.get(0).value());
-        assertThat(event.get("orderId").asText()).isEqualTo(id);
-        assertThat(event.get("status").asText()).isEqualTo("PENDING");
+        assertThat(event.get("orderId").asString()).isEqualTo(id);
+        assertThat(event.get("status").asString()).isEqualTo("PENDING");
         assertThat(event.get("items")).hasSize(1);
     }
 
@@ -98,7 +98,7 @@ class OrderLifecycleIT extends FullStackTest {
         String response = mockMvc.perform(get("/api/v1/orders/{id}", id))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(response).get("status").asText();
+        return objectMapper.readTree(response).get("status").asString();
     }
 
     private static long committedOffset(int partition) throws Exception {
@@ -116,13 +116,13 @@ class OrderLifecycleIT extends FullStackTest {
                                 ]}"""))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(response).get("id").asText();
+        return objectMapper.readTree(response).get("id").asString();
     }
 
     private String cachedStatusOnceStored(String id) throws Exception {
         String cached = await().atMost(EVENT_TIMEOUT)
                 .until(() -> redis.opsForValue().get(cacheKey(id)), value -> value != null);
-        return objectMapper.readTree(cached).get("status").asText();
+        return objectMapper.readTree(cached).get("status").asString();
     }
 
     private static String cacheKey(String id) {

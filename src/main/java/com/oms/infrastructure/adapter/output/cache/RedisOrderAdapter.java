@@ -1,6 +1,5 @@
 package com.oms.infrastructure.adapter.output.cache;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.oms.application.port.output.OrderCachePort;
 import com.oms.domain.model.Order;
 import lombok.RequiredArgsConstructor;
@@ -9,6 +8,7 @@ import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.util.List;
