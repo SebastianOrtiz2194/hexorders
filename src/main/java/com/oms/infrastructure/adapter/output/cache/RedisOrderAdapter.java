@@ -2,6 +2,7 @@ package com.oms.infrastructure.adapter.output.cache;
 
 import com.oms.application.port.output.OrderCachePort;
 import com.oms.domain.model.Order;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.RedisConnectionFailureException;
@@ -38,6 +39,7 @@ public class RedisOrderAdapter implements OrderCachePort {
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
+    private final MeterRegistry meterRegistry;
 
     @Override
     public void save(Order order) {
@@ -62,14 +64,25 @@ public class RedisOrderAdapter implements OrderCachePort {
         String key = KEY_PREFIX + id;
         try {
             String cached = redisTemplate.opsForValue().get(key);
-            log.debug("Cache {} for {}", cached == null ? "miss" : "hit", key);
-            return cached == null ? Optional.empty() : Optional.of(objectMapper.readValue(cached, Order.class));
+            if (cached == null) {
+                countRead("miss");
+                return Optional.empty();
+            }
+            Order order = objectMapper.readValue(cached, Order.class);
+            countRead("hit");
+            return Optional.of(order);
         } catch (RedisConnectionFailureException e) {
             log.warn("Redis is down. Falling back to DB for order {}: {}", id, e.getMessage());
+            countRead("error");
             return Optional.empty();
         } catch (Exception e) {
             log.error("Unexpected error reading from Redis cache: {}", e.getMessage());
+            countRead("error");
             return Optional.empty();
         }
+    }
+
+    private void countRead(String result) {
+        meterRegistry.counter("orders.cache.reads", "result", result).increment();
     }
 }

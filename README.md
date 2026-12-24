@@ -191,7 +191,15 @@ The one exception is the 401 for a missing or invalid token. It has no body, and
 - **Traces:** **OpenTelemetry** sends them to Jaeger. Its page at `http://localhost:16686` shows each request and, in the same trace, the processing of the event it created. The trace is stored with the event in the outbox, so it is not lost while Kafka is down.
 - **Logs:** every line has the trace and span ID, for example `[hex-orders,5f1c...,a2b0...]`, so a request and its event can be found with one search.
 - **Health:** `http://localhost:8080/actuator/health` is public and says whether PostgreSQL and Redis are up. With a login it shows each one. Kafka is not part of it, because orders are accepted without Kafka.
-- **Metrics:** `http://localhost:8080/actuator/prometheus` has the application metrics in Prometheus format. It needs a token, or the username and password with Basic authentication, which Prometheus supports.
+- **Metrics:** `http://localhost:8080/actuator/prometheus` has the application metrics in Prometheus format. It needs a token, or the username and password with Basic authentication, which Prometheus supports. Besides the ones of Spring Boot, it has:
+
+  | Metric | Meaning |
+  |---|---|
+  | `orders_placed_total` | Orders created |
+  | `orders_cache_reads_total` | Reads of the cache, by `result`: `hit`, `miss` or `error` |
+  | `orders_events_sent_total` | Events sent to Kafka, by `result`: `success` or `failure` |
+  | `orders_events_waiting` | Events in the outbox. It grows while Kafka is down |
+
 - **Kafka UI:** `http://localhost:8090` shows the topics and their messages.
 
 ---

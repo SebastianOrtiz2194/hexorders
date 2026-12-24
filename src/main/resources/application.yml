@@ -5,6 +5,10 @@ spring:
   application:
     name: hex-orders
 
+  lifecycle:
+    # How long a stop waits for the running requests and for an event that is on its way to Kafka.
+    timeout-per-shutdown-phase: 20s
+
   jackson:
     deserialization:
       # A request with an unknown field is rejected instead of silently ignoring it.

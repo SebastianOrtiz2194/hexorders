@@ -1,6 +1,7 @@
 package com.oms.infrastructure.fullstack;
 
 import com.oms.support.FullStackTest;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +37,9 @@ class KafkaOutageIT extends FullStackTest {
     @Autowired
     private StringRedisTemplate redis;
 
+    @Autowired
+    private MeterRegistry meterRegistry;
+
     @Test
     @DisplayName("orders are accepted while Kafka is down, and their events arrive once it is back")
     void orderCreatedDuringAnOutage_isDeliveredAfterwards(CapturedOutput output) throws Exception {
@@ -49,6 +53,8 @@ class KafkaOutageIT extends FullStackTest {
             await().atMost(Duration.ofSeconds(30))
                     .until(() -> output.getOut().contains("Kafka did not accept the event of order " + id));
             assertThat(waitingEvents(id)).isEqualTo(1);
+            assertThat(meterRegistry.get("orders.events.sent").tag("result", "failure").counter().count()).isPositive();
+            assertThat(meterRegistry.get("orders.events.waiting").gauge().value()).isPositive();
         } finally {
             KAFKA.getDockerClient().unpauseContainerCmd(KAFKA.getContainerId()).exec();
         }
