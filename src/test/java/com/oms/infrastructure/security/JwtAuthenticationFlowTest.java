@@ -94,7 +94,7 @@ class JwtAuthenticationFlowTest {
                         .content("{\"username\":\"admin\",\"password\":\"wrong-password\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.message").value("Invalid username or password"));
+                .andExpect(jsonPath("$.detail").value("Invalid username or password"));
     }
 
     @Test
@@ -104,7 +104,7 @@ class JwtAuthenticationFlowTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"ghost\",\"password\":\"admin123\"}"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Invalid username or password"));
+                .andExpect(jsonPath("$.detail").value("Invalid username or password"));
     }
 
     @Test

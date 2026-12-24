@@ -37,7 +37,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
@@ -149,7 +148,7 @@ class OrderControllerIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(badRequest)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.errors").isNotEmpty());
     }
 
     @Test
@@ -163,36 +162,51 @@ class OrderControllerIT {
                 .andExpect(status().isBadRequest());
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("unacceptableOrders")
     @DisplayName("POST /orders - 400 Bad Request, with the reason, for values that cannot be stored")
-    void createOrder_withUnacceptableValues_returns400(String reason, String requestJson) throws Exception {
+    void createOrder_withUnacceptableValues_returns400(String field, String message, String requestJson) throws Exception {
         mockMvc.perform(post(BASE_URL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message", containsString(reason)));
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value(field))
+                .andExpect(jsonPath("$.errors[0].message").value(message));
     }
 
     private static Stream<Arguments> unacceptableOrders() {
         String item = """
                 {"productId": "P-1", "productName": "Keyboard", "quantity": 1, "unitPrice": 10}""";
         return Stream.of(
-                arguments("items[0]: Item cannot be null", order("Ada", "null")),
-                arguments("customerName: Customer name cannot exceed 255 characters", order("a".repeat(256), item)),
-                arguments("items[0].productName: Product name cannot be blank",
+                arguments("items[0]", "Item cannot be null", order("Ada", "null")),
+                arguments("customerName", "Customer name cannot exceed 255 characters", order("a".repeat(256), item)),
+                arguments("items[0].productName", "Product name cannot be blank",
                         order("Ada", item.replace("Keyboard", " "))),
-                arguments("items[0].productId: Product ID cannot exceed 255 characters",
+                arguments("items[0].productId", "Product ID cannot exceed 255 characters",
                         order("Ada", item.replace("P-1", "p".repeat(256)))),
-                arguments("items[0].quantity: Quantity cannot exceed 1000000",
+                arguments("items[0].quantity", "Quantity cannot exceed 1000000",
                         order("Ada", item.replace("1,", "1000001,"))),
-                arguments("items[0].unitPrice: Unit price can have up to 8 digits and 2 decimals",
+                arguments("items[0].unitPrice", "Unit price can have up to 8 digits and 2 decimals",
                         order("Ada", item.replace("10}", "1e18}"))),
-                arguments("items[0].unitPrice: Unit price can have up to 8 digits and 2 decimals",
+                arguments("items[0].unitPrice", "Unit price can have up to 8 digits and 2 decimals",
                         order("Ada", item.replace("10}", "0.335}"))),
-                arguments("items: The order cannot have more than 100 items",
-                        order("Ada", String.join(",", Collections.nCopies(101, item)))),
-                arguments("Malformed JSON request body", order("Ada", item.replace("\"quantity\"", "\"amount\": 2, \"quantity\""))));
+                arguments("items", "The order cannot have more than 100 items",
+                        order("Ada", String.join(",", Collections.nCopies(101, item)))));
+    }
+
+    @Test
+    @DisplayName("POST /orders - 400 Bad Request for a field that does not exist")
+    void createOrder_withUnknownField_returns400() throws Exception {
+        String item = """
+                {"productId": "P-1", "productName": "Keyboard", "quantity": 1, "unitPrice": 10, "discount": 5}""";
+
+        mockMvc.perform(post(BASE_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(order("Ada", item)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(
+                        "The request body is not valid JSON or does not match the expected fields"));
     }
 
     private static String order(String customerName, String items) {
@@ -284,7 +298,7 @@ class OrderControllerIT {
     void getAllOrders_withZeroSize_returns400() throws Exception {
         mockMvc.perform(get(BASE_URL).param("page", "0").param("size", "0"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.errors").isNotEmpty());
     }
 
     @Test
@@ -355,7 +369,7 @@ class OrderControllerIT {
     void getAllOrders_withUnknownStatus_returns400() throws Exception {
         mockMvc.perform(get(BASE_URL).param("status", "bogus"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Invalid status value: bogus"));
+                .andExpect(jsonPath("$.detail").value("Invalid status value: bogus"));
     }
 
     private OrderDTOs.OrderResponse createOrder() throws Exception {
@@ -483,13 +497,24 @@ class OrderControllerIT {
                         .content(objectMapper.writeValueAsString(new OrderDTOs.UpdateStatusRequest("CONFIRMED"))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
-                .andExpect(jsonPath("$.message").value(
+                .andExpect(jsonPath("$.detail").value(
                         "The order was changed by another request. Fetch it again and retry."));
 
         // And: The update that finished first is the one stored.
         mockMvc.perform(get(BASE_URL + "/" + created.id()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    // ─── Requests that no endpoint accepts ───────────────────────────────────────
+
+    @Test
+    @DisplayName("an unknown address, method or content type answers 404, 405 or 415")
+    void unsupportedRequests_areNotServerErrors() throws Exception {
+        mockMvc.perform(get("/api/v1/nope")).andExpect(status().isNotFound());
+        mockMvc.perform(delete(BASE_URL)).andExpect(status().isMethodNotAllowed());
+        mockMvc.perform(post(BASE_URL).contentType(MediaType.TEXT_PLAIN).content("x"))
+                .andExpect(status().isUnsupportedMediaType());
     }
 
     // ─── SECURITY VERIFICATION ───────────────────────────────────────────────────
