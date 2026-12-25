@@ -1,17 +1,13 @@
-# ---- Compiled output ----
 target/
 *.class
 *.jar
 *.war
 *.ear
 
-# ---- Maven wrapper ----
 .mvn/wrapper/maven-wrapper.jar
 
-# ---- Environment ----
 .env
 
-# ---- IDE ----
 .idea/
 *.iml
 .vscode/
@@ -21,14 +17,11 @@ target/
 *.sln
 *.sw?
 
-# ---- OS ----
 .DS_Store
 Thumbs.db
 
-# ---- Logs ----
 *.log
 logs/
 
-# ---- Docker volumes ----
 data/
 
