@@ -19,10 +19,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 
-/**
- * Moves events from the outbox table to Kafka. An event is deleted only after Kafka confirms it,
- * so a crash in between sends it twice, never zero times: consumers must accept duplicates.
- */
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -49,8 +45,7 @@ public class OutboxRelay {
 
     @Scheduled(fixedDelayString = "${oms.outbox.poll-interval-ms}")
     @Transactional
-    public void sendPendingEvents() {
-        // SKIP LOCKED lets several instances run the relay without sending the same event.
+    public void sendPendingEventsAtLeastOnce() {
         List<OutboxEvent> pending = jdbcClient.sql("""
                         SELECT id, event_key, payload, traceparent FROM outbox_events
                         ORDER BY id LIMIT :limit FOR UPDATE SKIP LOCKED""")
@@ -58,12 +53,15 @@ public class OutboxRelay {
                 .query(OutboxEvent.class)
                 .list();
 
-        // Stop at the first failure: the broker is likely down and each attempt waits for a timeout.
-        List<Long> sent = pending.stream().takeWhile(this::send).map(OutboxEvent::id).toList();
+        List<Long> sent = sendUntilFirstFailure(pending);
 
         if (!sent.isEmpty()) {
             jdbcClient.sql("DELETE FROM outbox_events WHERE id IN (:ids)").param("ids", sent).update();
         }
+    }
+
+    private List<Long> sendUntilFirstFailure(List<OutboxEvent> events) {
+        return events.stream().takeWhile(this::send).map(OutboxEvent::id).toList();
     }
 
     private boolean send(OutboxEvent event) {

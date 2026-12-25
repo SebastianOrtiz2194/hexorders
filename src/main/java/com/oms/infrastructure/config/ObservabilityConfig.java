@@ -8,7 +8,6 @@ import org.springframework.http.server.observation.ServerRequestObservationConte
 @Configuration
 public class ObservabilityConfig {
 
-    /** Health checks and metric scrapes arrive every few seconds and would hide the traces of real requests. */
     @Bean
     public ObservationPredicate ignoreActuatorRequests() {
         return (name, context) -> !(context instanceof ServerRequestObservationContext request
