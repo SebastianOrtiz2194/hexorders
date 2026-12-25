@@ -9,13 +9,6 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * OpenAPI/Swagger configuration for API documentation.
- *
- * <p>Registers the JWT Bearer security scheme so protected endpoints can be
- * exercised directly from the Swagger UI using a token issued by
- * {@code POST /api/v1/auth/token}.</p>
- */
 @Configuration
 public class OpenApiConfig {
 

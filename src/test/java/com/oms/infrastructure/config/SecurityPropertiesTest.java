@@ -45,8 +45,11 @@ class SecurityPropertiesTest {
     @Test
     @DisplayName("no credential is part of a log message")
     void hidesCredentials() {
-        application.run(context -> assertThat(context.getBean(SecurityProperties.class).toString())
-                .doesNotContain("a-password", "s".repeat(32)));
+        application.run(context -> {
+            SecurityProperties properties = context.getBean(SecurityProperties.class);
+            assertThat(properties.toString()).doesNotContain("a-password", "s".repeat(32));
+            assertThat(properties.jwt().toString()).doesNotContain("s".repeat(32));
+        });
 
         application.withPropertyValues("oms.security.jwt.secret=too-short-secret").run(context ->
                 assertThat(context).getFailure().hasStackTraceContaining("OMS_JWT_SECRET")

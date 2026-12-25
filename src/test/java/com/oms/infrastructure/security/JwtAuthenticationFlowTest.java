@@ -24,6 +24,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -33,14 +35,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Slice Test — JWT Security Flow (Web layer only, no infrastructure required).
- *
- * <p>Exercises the complete authentication lifecycle against the real security filter chain:
- * credential verification at the token endpoint, JWT signing, and stateless Bearer-token
- * validation on protected endpoints. Unlike the Testcontainers-based ITs, this test boots
- * only the web slice and therefore runs anywhere, including CI without Docker.</p>
- */
 @WebMvcTest(
         controllers = {AuthController.class, OrderController.class},
         properties = {
@@ -77,8 +71,6 @@ class JwtAuthenticationFlowTest {
 
     @MockitoBean
     private OrderRestMapper orderRestMapper;
-
-    // ─── POST /api/v1/auth/token ─────────────────────────────────────────────────
 
     @Test
     @DisplayName("POST /auth/token - 200 OK issues a signed JWT for valid credentials")
@@ -122,17 +114,13 @@ class JwtAuthenticationFlowTest {
                 .andExpect(status().isBadRequest());
     }
 
-    // ─── Bearer Token Validation on Protected Endpoints ──────────────────────────
-
     @Test
     @DisplayName("GET /orders - 200 OK when presenting a freshly issued JWT (full E2E flow)")
     void protectedEndpoint_withIssuedToken_returns200() throws Exception {
-        // Given: a token obtained from the real issuance endpoint.
         String token = obtainAccessToken("admin", "admin123");
         when(getOrderUseCase.getAllOrders(anyInt(), anyInt()))
                 .thenReturn(new PagedResult<Order>(List.of(), 0, 20, 0L, 0));
 
-        // When / Then: the resource server validates the Bearer token and serves the request.
         mockMvc.perform(get(ORDERS_URL)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
@@ -156,29 +144,41 @@ class JwtAuthenticationFlowTest {
     @Test
     @DisplayName("GET /orders - 401 Unauthorized for a token signed with a different secret")
     void protectedEndpoint_withForeignSignature_returns401() throws Exception {
-        // Given: a structurally valid JWT signed with an unknown key.
-        String foreignToken = obtainAccessToken("admin", "admin123")
-                .replaceFirst("^[^.]+", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9");
-
-        mockMvc.perform(get(ORDERS_URL)
-                        .header("Authorization", "Bearer " + foreignToken + "tampered"))
-                .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    @DisplayName("GET /orders - 401 Unauthorized for a token of another issuer, even with the right signature")
-    void protectedEndpoint_withForeignIssuer_returns401() throws Exception {
-        var foreign = new SecurityProperties("admin", "admin123",
-                new SecurityProperties.Jwt("someone-else", "x".repeat(32), 30));
-        String token = new JwtTokenService(jwtEncoder, foreign)
-                .generateToken(new TestingAuthenticationToken("admin", null, "ROLE_ADMIN"));
+        var foreignKey = new SecretKeySpec("f".repeat(32).getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        String token = signToken(new SecurityConfig().jwtEncoder(foreignKey), "oms-test");
 
         mockMvc.perform(get(ORDERS_URL)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
     }
 
-    // ─── Helpers ─────────────────────────────────────────────────────────────────
+    @Test
+    @DisplayName("GET /orders - 401 Unauthorized for a token of another issuer, even with the right signature")
+    void protectedEndpoint_withForeignIssuer_returns401() throws Exception {
+        String token = signToken(jwtEncoder, "someone-else");
+
+        mockMvc.perform(get(ORDERS_URL)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("GET /orders - 200 OK for a token with the right issuer and signature")
+    void protectedEndpoint_withOwnIssuerAndSignature_returns200() throws Exception {
+        when(getOrderUseCase.getAllOrders(anyInt(), anyInt()))
+                .thenReturn(new PagedResult<Order>(List.of(), 0, 20, 0L, 0));
+
+        mockMvc.perform(get(ORDERS_URL)
+                        .header("Authorization", "Bearer " + signToken(jwtEncoder, "oms-test")))
+                .andExpect(status().isOk());
+    }
+
+    private static String signToken(JwtEncoder encoder, String issuer) {
+        var properties = new SecurityProperties("admin", "admin123",
+                new SecurityProperties.Jwt(issuer, "x".repeat(32), 30));
+        return new JwtTokenService(encoder, properties)
+                .generateToken(new TestingAuthenticationToken("admin", null, "ROLE_ADMIN"));
+    }
 
     private String obtainAccessToken(String username, String password) throws Exception {
         MvcResult result = mockMvc.perform(post(TOKEN_URL)
