@@ -31,7 +31,7 @@ An order and its event are saved together, so creating an order never waits for 
 
 ### Worth a look in the code
 
-- **No event is lost when Kafka is down.** They wait in an outbox until Kafka confirms them. [Code](src/main/java/com/oms/infrastructure/adapter/output/messaging/OutboxRelay.java) · [Test](src/test/java/com/oms/infrastructure/fullstack/KafkaOutageIT.java)
+- **No event is lost when Kafka is down.** They wait in an outbox until Kafka confirms them. After a crash an event can arrive twice, and the second copy never replaces a newer order in the cache. [Code](src/main/java/com/oms/infrastructure/adapter/output/messaging/OutboxRelay.java) · [Test](src/test/java/com/oms/infrastructure/fullstack/KafkaOutageIT.java)
 - **A late event can't bring an old status back.** Redis compares versions in one atomic step. [Code](src/main/java/com/oms/infrastructure/adapter/output/cache/RedisOrderAdapter.java) · [Test](src/test/java/com/oms/infrastructure/fullstack/OrderLifecycleIT.java)
 - **Two updates at once can't overwrite each other.** One wins and the other gets a `409`. [Code](src/main/java/com/oms/infrastructure/adapter/output/persistence/JpaOrderRepository.java) · [Test](src/test/java/com/oms/infrastructure/persistence/PostgresOrderAdapterIT.java)
 - **One bad message never stops the others.** It moves to a dead-letter topic with its original bytes. [Code](src/main/java/com/oms/infrastructure/config/KafkaConfig.java) · [Test](src/test/java/com/oms/infrastructure/fullstack/UnreadableEventIT.java)
