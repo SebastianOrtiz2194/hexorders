@@ -27,10 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
-/**
- * Runs the whole application against real PostgreSQL, Kafka and Redis. The containers start once
- * and every subclass shares them, so tests must not depend on the data of other tests.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @AutoConfigureMetrics
@@ -60,7 +56,6 @@ public abstract class FullStackTest {
         registry.add("spring.data.redis.password", () -> "");
     }
 
-    /** Reads every record that a topic holds right now. */
     protected static List<ConsumerRecord<String, String>> recordsOn(String topic) {
         Map<String, Object> properties = Map.of(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
         List<ConsumerRecord<String, String>> records = new ArrayList<>();
@@ -78,7 +73,6 @@ public abstract class FullStackTest {
         return records;
     }
 
-    /** Writes a message to a topic as it is and returns its offset. */
     protected static long send(String topic, int partition, String key, String value) {
         Map<String, Object> properties = Map.of(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
         try (var producer = new KafkaProducer<>(properties, new StringSerializer(), new StringSerializer())) {

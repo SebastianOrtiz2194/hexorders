@@ -25,7 +25,6 @@ class RedisOutageIT extends FullStackTest {
 
     private static final int REDIS_PORT = 6379;
 
-    // Stopping the shared Redis would break the other tests.
     private static final GenericContainer<?> OWN_REDIS =
             new GenericContainer<>("redis:7-alpine").withExposedPorts(REDIS_PORT);
 
@@ -41,7 +40,10 @@ class RedisOutageIT extends FullStackTest {
         // The URL wins over the host and port of the shared Redis.
         registry.add("spring.data.redis.url",
                 () -> "redis://" + OWN_REDIS.getHost() + ":" + OWN_REDIS.getMappedPort(REDIS_PORT));
-        // The events belong to the consumer of the other tests, which uses the shared Redis.
+    }
+
+    @DynamicPropertySource
+    static void leaveEventsToTheSharedConsumer(DynamicPropertyRegistry registry) {
         registry.add("spring.kafka.listener.auto-startup", () -> "false");
     }
 

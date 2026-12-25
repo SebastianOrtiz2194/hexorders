@@ -14,17 +14,12 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Unit tests for the OrderPersistenceMapper.
- * Verifies bidirectional mapping between rich Domain Models and anemic JPA Entities.
- */
 class OrderPersistenceMapperTest {
 
     private final OrderPersistenceMapper mapper = Mappers.getMapper(OrderPersistenceMapper.class);
 
     @Test
     void shouldMapDomainToJpaEntity() {
-        // Arrange
         UUID id = UUID.randomUUID();
         OrderItem item = OrderItem.builder().productId("p1").quantity(1).unitPrice(BigDecimal.TEN).build();
         Order order = Order.builder()
@@ -36,21 +31,18 @@ class OrderPersistenceMapperTest {
                 .items(List.of(item))
                 .build();
 
-        // Act
         OrderJpaEntity entity = mapper.toJpaEntity(order);
 
-        // Assert
         assertEquals(id, entity.getId());
         assertEquals("Alice", entity.getCustomerName());
         assertEquals("PENDING", entity.getStatus());
         assertEquals(3L, entity.getVersion());
         assertEquals(1, entity.getItems().size());
-        assertEquals(entity, entity.getItems().get(0).getOrder()); // Bi-directional entity link verification
+        assertEquals(entity, entity.getItems().get(0).getOrder());
     }
 
     @Test
     void shouldLeaveVersionNullForNewOrder() {
-        // Arrange
         OrderItem item = OrderItem.builder()
                 .productId("p1")
                 .productName("Prod 1")
@@ -59,16 +51,13 @@ class OrderPersistenceMapperTest {
                 .build();
         Order order = Order.create("Alice", List.of(item));
 
-        // Act
         OrderJpaEntity entity = mapper.toJpaEntity(order);
 
-        // Assert
         assertNull(entity.getVersion(), "Spring Data only recognizes a new order by its null version");
     }
 
     @Test
     void shouldMapJpaEntityToDomain() {
-        // Arrange
         UUID id = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.now();
         OrderItemJpaEntity itemEntity = OrderItemJpaEntity.builder()
@@ -88,10 +77,8 @@ class OrderPersistenceMapperTest {
                 .items(List.of(itemEntity))
                 .build();
 
-        // Act
         Order domain = mapper.toDomainModel(entity);
 
-        // Assert
         assertEquals(id, domain.getId());
         assertEquals("Bob", domain.getCustomerName());
         assertEquals(OrderStatus.CONFIRMED, domain.getStatus());
@@ -104,23 +91,19 @@ class OrderPersistenceMapperTest {
 
     @Test
     void shouldHandleNullItems() {
-        // Arrange
         Order order = Order.builder()
                 .customerName("No Items")
                 .items(null)
                 .build();
 
-        // Act
         OrderJpaEntity entity = mapper.toJpaEntity(order);
 
-        // Assert
         assertNotNull(entity);
         assertNull(entity.getItems());
     }
 
     @Test
     void shouldMapListToDomain() {
-        // Arrange
         OrderJpaEntity entity = OrderJpaEntity.builder()
                 .customerName("List Test")
                 .status("PENDING")
@@ -128,10 +111,8 @@ class OrderPersistenceMapperTest {
                 .items(Collections.emptyList())
                 .build();
 
-        // Act
         List<Order> domains = mapper.toDomainList(List.of(entity));
 
-        // Assert
         assertEquals(1, domains.size());
         assertEquals("List Test", domains.get(0).getCustomerName());
     }
