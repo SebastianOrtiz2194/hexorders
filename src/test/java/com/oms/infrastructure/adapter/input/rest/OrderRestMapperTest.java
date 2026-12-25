@@ -14,24 +14,17 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Unit tests for the OrderRestMapper.
- * Verifies structural translations between REST DTOs and Domain Models.
- */
 class OrderRestMapperTest {
 
     private final OrderRestMapper mapper = Mappers.getMapper(OrderRestMapper.class);
 
     @Test
     void shouldMapCreateRequestToCommand() {
-        // Arrange
         OrderDTOs.OrderItemRequest itemRequest = new OrderDTOs.OrderItemRequest("prod-1", "Product 1", 2, new BigDecimal("10.50"));
         OrderDTOs.CreateOrderRequest request = new OrderDTOs.CreateOrderRequest("Client A", List.of(itemRequest));
 
-        // Act
         CreateOrderCommand command = mapper.toCommand(request);
 
-        // Assert
         assertEquals("Client A", command.customerName());
         assertEquals(1, command.items().size());
         OrderItem item = command.items().get(0);
@@ -43,7 +36,6 @@ class OrderRestMapperTest {
 
     @Test
     void shouldMapDomainToResponseDto() {
-        // Arrange
         UUID id = UUID.randomUUID();
         LocalDateTime createdAt = LocalDateTime.of(2026, 4, 10, 11, 48, 26, 261_000_000);
         LocalDateTime updatedAt = createdAt.plusHours(1);
@@ -64,10 +56,8 @@ class OrderRestMapperTest {
                 .items(List.of(item))
                 .build();
 
-        // Act
         OrderDTOs.OrderResponse response = mapper.toResponseDto(order);
 
-        // Assert
         assertEquals(id.toString(), response.id());
         assertEquals("Bob", response.customerName());
         assertEquals("CONFIRMED", response.status());
