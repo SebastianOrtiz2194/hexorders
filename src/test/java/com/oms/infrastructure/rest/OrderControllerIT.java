@@ -2,8 +2,11 @@ package com.oms.infrastructure.rest;
 
 import com.oms.application.port.output.OrderCachePort;
 import com.oms.application.port.output.OrderEventPublisherPort;
+import com.oms.domain.model.Order;
+import com.oms.domain.model.OrderItem;
 import com.oms.infrastructure.adapter.input.rest.OrderDTOs;
 import com.oms.infrastructure.adapter.output.persistence.PostgresOrderAdapter;
+import com.oms.support.TestSwitches;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,6 +30,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -36,6 +40,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInRelativeOrder;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
@@ -49,16 +54,6 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/**
- * Integration Test — REST Layer (End-to-End API).
- *
- * <p>Validates the full application lifecycle from HTTP requests through to the relational database. 
- * Testcontainers manages a dedicated PostgreSQL instance. Redis and Kafka are isolated via {@code @MockitoBean} 
- * to maintain focus on the REST-to-Domain-to-PostgreSQL flow.</p>
- *
- * <p>{@code @AutoConfigureMockMvc} provides a mock HTTP client that simulates requests without 
- * binding to a real network port.</p>
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
@@ -77,22 +72,16 @@ class OrderControllerIT {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
-        // No Kafka runs here. Without this, the context waits for it at the start and at the end.
-        registry.add("spring.kafka.listener.auto-startup", () -> "false");
-        registry.add("spring.kafka.admin.auto-create", () -> "false");
-        // The relay runs once and not again, so it does not wait for the stopped database at the end.
-        registry.add("oms.outbox.poll-interval-ms", () -> "3600000");
+        TestSwitches.disableKafka(registry);
+        TestSwitches.runOutboxRelayOnlyAtStartup(registry);
     }
 
-    /** Mocked cache port to simulate cache misses during retrieval. */
     @MockitoBean
     private OrderCachePort orderCachePort;
 
-    /** Mocked so that no event waits for a Kafka that these tests do not start. */
     @MockitoBean
     private OrderEventPublisherPort orderEventPublisherPort;
 
-    /** Real adapter, spied so a test can run code between the read and the write of an update. */
     @MockitoSpyBean
     private PostgresOrderAdapter postgresOrderAdapter;
 
@@ -104,10 +93,7 @@ class OrderControllerIT {
 
     private static final String BASE_URL = "/api/v1/orders";
 
-    /** ISO-8601 local date-time, always with milliseconds: {@code 2026-04-10T11:48:26.261}. */
     private static final String ISO_DATE_TIME_MILLIS = "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}";
-
-    // ─── Factory Helpers ─────────────────────────────────────────────────────────
 
     private OrderDTOs.CreateOrderRequest buildValidCreateRequest() {
         OrderDTOs.OrderItemRequest item = new OrderDTOs.OrderItemRequest(
@@ -118,8 +104,6 @@ class OrderControllerIT {
         );
         return new OrderDTOs.CreateOrderRequest("John Smith", List.of(item));
     }
-
-    // ─── POST /api/v1/orders ─────────────────────────────────────────────────────
 
     @Test
     @DisplayName("POST /orders - 201 Created with valid payload")
@@ -243,12 +227,9 @@ class OrderControllerIT {
         assertThat(postgresOrderAdapter.findAll(0, 1).totalElements()).isEqualTo(ordersBefore);
     }
 
-    // ─── GET /api/v1/orders/{id} ─────────────────────────────────────────────────
-
     @Test
     @DisplayName("GET /orders/{id} - 200 OK returns existing order")
     void getOrderById_whenOrderExists_returns200() throws Exception {
-        // Given: Create an initial order to populate the database.
         String createJson = objectMapper.writeValueAsString(buildValidCreateRequest());
         MvcResult createResult = mockMvc.perform(post(BASE_URL)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -259,7 +240,6 @@ class OrderControllerIT {
         String responseBody = createResult.getResponse().getContentAsString();
         OrderDTOs.OrderResponse created = objectMapper.readValue(responseBody, OrderDTOs.OrderResponse.class);
 
-        // When / Then: Verify retrieval by ID.
         mockMvc.perform(get(BASE_URL + "/" + created.id()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(created.id()))
@@ -276,18 +256,14 @@ class OrderControllerIT {
                 .andExpect(jsonPath("$.status").value(404));
     }
 
-    // ─── GET /api/v1/orders ───────────────────────────────────────────────────────
-
     @Test
     @DisplayName("GET /orders - 200 OK returns paginated list of orders")
     void getAllOrders_returns200WithList() throws Exception {
-        // Given: Seed the database with a test order.
         mockMvc.perform(post(BASE_URL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(buildValidCreateRequest())))
                 .andExpect(status().isCreated());
 
-        // When / Then: Verify paginated retrieval.
         mockMvc.perform(get(BASE_URL).param("page", "0").param("size", "20"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isArray())
@@ -321,33 +297,24 @@ class OrderControllerIT {
     @Test
     @DisplayName("GET /orders - results are sorted by createdAt descending")
     void getAllOrders_returnsNewestFirst() throws Exception {
-        // Given: Two orders created in sequence (the second one is newer).
-        String firstJson = objectMapper.writeValueAsString(buildValidCreateRequest());
-        MvcResult firstCreate = mockMvc.perform(post(BASE_URL)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(firstJson))
-                .andExpect(status().isCreated())
-                .andReturn();
-        OrderDTOs.OrderResponse first = objectMapper.readValue(
-                firstCreate.getResponse().getContentAsString(), OrderDTOs.OrderResponse.class);
+        LocalDateTime now = LocalDateTime.now();
+        String newer = storeOrderCreatedAt(now);
+        String older = storeOrderCreatedAt(now.minusMinutes(1));
 
-        // Small pause guarantees a strictly newer timestamp for the second order.
-        Thread.sleep(10);
-
-        String secondJson = objectMapper.writeValueAsString(buildValidCreateRequest());
-        MvcResult secondCreate = mockMvc.perform(post(BASE_URL)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(secondJson))
-                .andExpect(status().isCreated())
-                .andReturn();
-        OrderDTOs.OrderResponse second = objectMapper.readValue(
-                secondCreate.getResponse().getContentAsString(), OrderDTOs.OrderResponse.class);
-
-        // When / Then: The two newest orders appear first, newest at the top.
-        mockMvc.perform(get(BASE_URL).param("page", "0").param("size", "20"))
+        mockMvc.perform(get(BASE_URL).param("page", "0").param("size", "100"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].id").value(second.id()))
-                .andExpect(jsonPath("$.content[1].id").value(first.id()));
+                .andExpect(jsonPath("$.content[*].id", containsInRelativeOrder(newer, older)));
+    }
+
+    private String storeOrderCreatedAt(LocalDateTime createdAt) {
+        OrderItem item = OrderItem.builder()
+                .productId("PROD-TEST-001")
+                .productName("Mechanical Keyboard")
+                .quantity(1)
+                .unitPrice(new BigDecimal("199.99"))
+                .build();
+        Order order = Order.create("John Smith", List.of(item)).toBuilder().createdAt(createdAt).build();
+        return postgresOrderAdapter.add(order).getId().toString();
     }
 
     @Test
@@ -384,12 +351,9 @@ class OrderControllerIT {
         return objectMapper.readValue(result.getResponse().getContentAsString(), OrderDTOs.OrderResponse.class);
     }
 
-    // ─── PATCH /api/v1/orders/{id}/status ────────────────────────────────────────
-
     @Test
     @DisplayName("PATCH /orders/{id}/status - 200 OK updates order status")
     void updateStatus_withValidTransition_returns200() throws Exception {
-        // Given: Seed the database with a test order.
         String createJson = objectMapper.writeValueAsString(buildValidCreateRequest());
         MvcResult createResult = mockMvc.perform(post(BASE_URL)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -401,7 +365,6 @@ class OrderControllerIT {
 
         OrderDTOs.UpdateStatusRequest updateRequest = new OrderDTOs.UpdateStatusRequest("CONFIRMED");
 
-        // When / Then: Verify status update.
         mockMvc.perform(patch(BASE_URL + "/" + created.id() + "/status")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(updateRequest)))
@@ -412,7 +375,6 @@ class OrderControllerIT {
     @Test
     @DisplayName("PATCH /orders/{id}/status - 200 OK for a lowercase status under a Turkish default locale")
     void updateStatus_withLowercaseStatusUnderTurkishLocale_returns200() throws Exception {
-        // Given: Seed the database with a test order.
         MvcResult createResult = mockMvc.perform(post(BASE_URL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(buildValidCreateRequest())))
@@ -451,7 +413,6 @@ class OrderControllerIT {
     @Test
     @DisplayName("PATCH /orders/{id}/status - 400 Bad Request for invalid status value")
     void updateStatus_withInvalidStatus_returns400() throws Exception {
-        // Given: Seed the database.
         MvcResult createResult = mockMvc.perform(post(BASE_URL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(buildValidCreateRequest())))
@@ -461,7 +422,6 @@ class OrderControllerIT {
 
         OrderDTOs.UpdateStatusRequest badRequest = new OrderDTOs.UpdateStatusRequest("INVALID_STATUS");
 
-        // When / Then: Verify that invalid enum values trigger a 400 Bad Request.
         mockMvc.perform(patch(BASE_URL + "/" + created.id() + "/status")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(badRequest)))
@@ -471,7 +431,6 @@ class OrderControllerIT {
     @Test
     @DisplayName("PATCH /orders/{id}/status - 409 Conflict when another request updates the order first")
     void updateStatus_whenOrderChangesDuringUpdate_returns409() throws Exception {
-        // Given: Seed the database with a test order.
         MvcResult createResult = mockMvc.perform(post(BASE_URL)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(buildValidCreateRequest())))
@@ -480,7 +439,6 @@ class OrderControllerIT {
                 createResult.getResponse().getContentAsString(), OrderDTOs.OrderResponse.class);
         String statusUrl = BASE_URL + "/" + created.id() + "/status";
 
-        // And: Right after the first request reads the order, a second request, on its own thread, cancels it.
         doAnswer(invocation -> {
             Object loaded = invocation.callRealMethod();
             FutureTask<Integer> cancel = new FutureTask<>(() -> mockMvc.perform(patch(statusUrl)
@@ -493,7 +451,6 @@ class OrderControllerIT {
             return loaded;
         }).doCallRealMethod().when(postgresOrderAdapter).findById(UUID.fromString(created.id()));
 
-        // When / Then: The first request is told about the conflict, without Hibernate details.
         mockMvc.perform(patch(statusUrl)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new OrderDTOs.UpdateStatusRequest("CONFIRMED"))))
@@ -502,13 +459,10 @@ class OrderControllerIT {
                 .andExpect(jsonPath("$.detail").value(
                         "The order was changed by another request. Fetch it again and retry."));
 
-        // And: The update that finished first is the one stored.
         mockMvc.perform(get(BASE_URL + "/" + created.id()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
     }
-
-    // ─── Requests that no endpoint accepts ───────────────────────────────────────
 
     @Test
     @DisplayName("an unknown address, method or content type answers 404, 405 or 415")
@@ -518,8 +472,6 @@ class OrderControllerIT {
         mockMvc.perform(post(BASE_URL).contentType(MediaType.TEXT_PLAIN).content("x"))
                 .andExpect(status().isUnsupportedMediaType());
     }
-
-    // ─── SECURITY VERIFICATION ───────────────────────────────────────────────────
 
     @Test
     @WithAnonymousUser
@@ -542,14 +494,14 @@ class OrderControllerIT {
                 .andExpect(status().isOk());
         
         mockMvc.perform(get("/swagger-ui.html"))
-                .andExpect(status().isFound()); // Expect redirect to swagger-ui/index.html
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/swagger-ui/index.html"));
     }
 
     @Test
     @WithAnonymousUser
     @DisplayName("OpenAPI - order timestamps are documented as local date-times")
     void openApi_documentsOrderTimestampsAsLocalDateTimes() throws Exception {
-        // "date-time" would promise a UTC offset (RFC 3339), and the API does not send one.
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.components.schemas.OrderResponse.properties.createdAt.type").value("string"))

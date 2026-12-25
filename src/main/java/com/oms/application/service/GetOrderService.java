@@ -24,7 +24,7 @@ public class GetOrderService implements GetOrderUseCase {
                     Order orderFromDb = orderRepository.findById(id)
                             .orElseThrow(() -> new OrderNotFoundException("Order with ID " + id + " not found."));
                     
-                    orderCachePort.save(orderFromDb);
+                    orderCachePort.saveUnlessOlder(orderFromDb);
                     return orderFromDb;
                 });
     }

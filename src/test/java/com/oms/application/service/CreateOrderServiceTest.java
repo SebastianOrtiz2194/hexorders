@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-// Unit tests for CreateOrderService.
 @ExtendWith(MockitoExtension.class)
 class CreateOrderServiceTest {
 
@@ -45,27 +44,17 @@ class CreateOrderServiceTest {
         command = new CreateOrderCommand("Bob", List.of(item));
     }
 
-    /**
-     * Verifies the successful creation flow: validation, persistence, and event
-     * publication.
-     */
     @Test
     void createOrderSuccessFlow() {
-        // Arrange: Simulate persistence behavior where save() returns the provided
-        // object.
-        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(orderRepository.add(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Act
         Order result = createOrderService.createOrder(command);
 
-        // Assert: Domain initialization (id assignment and initial PENDING status).
         assertNotNull(result.getId());
         assertEquals(OrderStatus.PENDING, result.getStatus());
 
-        // Assert: Interaction with the persistence adapter.
-        verify(orderRepository, times(1)).save(any(Order.class));
+        verify(orderRepository, times(1)).add(any(Order.class));
 
-        // Assert: Interaction with the event publisher.
         verify(eventPublisher, times(1)).publish(any(OrderCreatedEvent.class));
     }
 
@@ -76,6 +65,6 @@ class CreateOrderServiceTest {
 
         assertThrows(InvalidOrderException.class, () -> createOrderService.createOrder(invalid));
 
-        verify(orderRepository, never()).save(any());
+        verify(orderRepository, never()).add(any());
     }
 }
