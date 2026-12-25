@@ -1,7 +1,6 @@
-# For development on your own machine. ./mvnw spring-boot:run uses this profile.
 spring:
   config:
-    import: "optional:file:.env[.properties]" # The same file that Docker Compose reads.
+    import: "optional:file:.env[.properties]"
 
 oms:
   security:

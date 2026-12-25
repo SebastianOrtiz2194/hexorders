@@ -6,78 +6,57 @@ spring:
     name: hex-orders
 
   lifecycle:
-    # How long a stop waits for the running requests and for an event that is on its way to Kafka.
     timeout-per-shutdown-phase: 20s
 
   jackson:
     deserialization:
-      # A request with an unknown field is rejected instead of silently ignoring it.
       fail-on-unknown-properties: true
   
-  # ==============================================================
-  # PERSISTENCE: PostgreSQL
-  # ==============================================================
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:oms_db}
     username: ${POSTGRES_USER:oms_user}
     password: ${POSTGRES_PASSWORD:oms_password}
     driver-class-name: org.postgresql.Driver
-    # HikariCP is the default connection pool, optimized for high throughput.
     hikari:
       maximum-pool-size: 20
       minimum-idle: 5
   
   jpa:
-    # A request holds a database connection only while it runs a query.
     open-in-view: false
     properties:
       hibernate:
         hbm2ddl.auto: validate
         jdbc.batch_size: 50
   
-  # ==============================================================
-  # CACHE: Redis
-  # ==============================================================
   data:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:oms_redis_pass}
-      # The cache is only a shortcut, so a request does not wait long for it.
       timeout: 1s
       connect-timeout: 1s
   
-  # ==============================================================
-  # ASYNCHRONOUS MESSAGING: Kafka
-  # ==============================================================
   kafka:
     bootstrap-servers: ${KAFKA_HOST:localhost}:${KAFKA_PORT:9092}
     producer:
-      # The key is the order ID. The value serializer is set in KafkaConfig.
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       properties:
-        # Kafka is only written to from the outbox, which tries again later, so give up early.
         max.block.ms: 5000
         request.timeout.ms: 5000
         delivery.timeout.ms: 10000
     listener:
-      observation-enabled: true # Continues the trace of the request that created the event.
+      observation-enabled: true
     consumer:
-      # Consumer Group: Multiple instances sharing a group enable load balancing.
       group-id: oms-consumer-group
-      auto-offset-reset: earliest # If no previous offset exists, start from the beginning of the topic.
+      auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       # Hands an unreadable message to the error handler instead of failing on it forever.
       value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
       properties:
         spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
-        # The topic only has this event, so the message needs no Java class name.
         spring.json.use.type.headers: false
         spring.json.value.default.type: com.oms.domain.event.OrderCreatedEvent
  
-# ==============================================================
-# OBSERVABILITY: Actuator Endpoints
-# ==============================================================
 management:
   endpoints:
     web:
@@ -85,19 +64,15 @@ management:
         include: health, info, metrics, prometheus
   endpoint:
     health:
-      # Shows PostgreSQL and Redis. Kafka is left out: orders are accepted without it.
       show-details: when-authorized
   
   observations:
     enable:
-      tasks.scheduled: false # The outbox relay runs twice a second, almost always with nothing to send.
-      spring.security: false # One span per security filter says nothing about an order.
-  # ==============================================================
-  # TRACING: OpenTelemetry
-  # ==============================================================
+      tasks.scheduled: false
+      spring.security: false
   tracing:
     sampling:
-      probability: 1.0 # Captures 100% of traces for development and analysis.
+      probability: 1.0
   opentelemetry:
     tracing:
       export:
@@ -106,13 +81,8 @@ management:
   otlp:
     metrics:
       export:
-        enabled: false # Prometheus reads the metrics from /actuator/prometheus.
+        enabled: false
 
-# ==============================================================
-# SECURITY
-# ==============================================================
-# The credentials have no default here, so the application does not start without them.
-# The "local" profile has values for development.
 oms:
   outbox:
     poll-interval-ms: ${OMS_OUTBOX_POLL_INTERVAL_MS:500}
@@ -124,10 +94,6 @@ oms:
       secret: ${OMS_JWT_SECRET:}
       expiration-minutes: ${OMS_JWT_EXPIRATION_MINUTES:60}
 
-# ==============================================================
-# LOGGING: Structured format with Trace/Span IDs
-# ==============================================================
 logging:
   pattern:
-    # Standard Spring logging format: Severity [App, TraceId, SpanId] Logger : Message
     level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
