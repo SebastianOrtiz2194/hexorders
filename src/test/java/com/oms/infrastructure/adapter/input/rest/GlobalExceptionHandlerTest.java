@@ -2,6 +2,7 @@ package com.oms.infrastructure.adapter.input.rest;
 
 import com.oms.domain.exception.InvalidOrderException;
 import com.oms.domain.exception.OrderNotFoundException;
+import com.oms.domain.exception.StaleOrderException;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.Validation;
@@ -11,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -57,8 +57,8 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("a concurrent change answers 409 without entity details")
-    void optimisticLock() throws Exception {
+    @DisplayName("a concurrent change answers 409 without internal details")
+    void staleOrder() throws Exception {
         expectProblem(get("/stale"), 409, "Conflict",
                 "The order was changed by another request. Fetch it again and retry.");
     }
@@ -157,7 +157,7 @@ class GlobalExceptionHandlerTest {
 
         @GetMapping("/stale")
         void stale() {
-            throw new ObjectOptimisticLockingFailureException("com.oms.OrderJpaEntity", UUID.randomUUID());
+            throw new StaleOrderException("Order with ID abc changed after it was loaded.");
         }
 
         @PostMapping("/orders")

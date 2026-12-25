@@ -44,7 +44,7 @@ public class OrderEventConsumer {
             return;
         }
 
-        cachePort.save(toOrder(event, status));
+        cachePort.saveUnlessOlder(toOrder(event, status));
         log.info("|| KAFKA CONSUMER || -> Target Cache was Pre-Warmed correctly.");
     }
 

@@ -18,7 +18,7 @@ public class CreateOrderService implements CreateOrderUseCase {
     public Order createOrder(CreateOrderCommand command) {
         Order order = Order.create(command.customerName(), command.items());
         
-        Order savedOrder = orderRepository.save(order);
+        Order savedOrder = orderRepository.add(order);
         
         OrderCreatedEvent event = new OrderCreatedEvent(
                 savedOrder.getId(),

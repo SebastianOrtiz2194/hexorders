@@ -1,6 +1,7 @@
 package com.oms.infrastructure.adapter.output.persistence;
 
 import com.oms.application.port.output.OrderRepositoryPort;
+import com.oms.domain.exception.StaleOrderException;
 import com.oms.domain.model.Order;
 import com.oms.domain.model.OrderStatus;
 import com.oms.domain.model.PagedResult;
@@ -9,7 +10,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,7 +25,7 @@ public class PostgresOrderAdapter implements OrderRepositoryPort {
 
     @Override
     @Transactional
-    public Order save(Order order) {
+    public Order add(Order order) {
         return mapper.toDomainModel(jpaRepository.save(mapper.toJpaEntity(order)));
     }
 
@@ -35,7 +35,7 @@ public class PostgresOrderAdapter implements OrderRepositoryPort {
         int updated = jpaRepository.updateStatus(
                 order.getId(), order.getVersion(), order.getStatus().name(), order.getUpdatedAt());
         if (updated == 0) {
-            throw new ObjectOptimisticLockingFailureException(OrderJpaEntity.class, order.getId());
+            throw new StaleOrderException("Order with ID " + order.getId() + " changed after it was loaded.");
         }
         return order.toBuilder().version(order.getVersion() + 1).build();
     }

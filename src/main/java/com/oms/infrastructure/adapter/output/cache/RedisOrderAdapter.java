@@ -25,7 +25,6 @@ public class RedisOrderAdapter implements OrderCachePort {
     private static final String KEY_PREFIX = "order:";
     private static final Duration TIME_TO_LIVE = Duration.ofHours(24);
 
-    // Redis runs a script as one step, so nothing can change the entry between the check and the write.
     private static final RedisScript<Boolean> SAVE_UNLESS_OLDER = RedisScript.of("""
             local cached = redis.call('GET', KEYS[1])
             if cached then
@@ -43,7 +42,7 @@ public class RedisOrderAdapter implements OrderCachePort {
     private final MeterRegistry meterRegistry;
 
     @Override
-    public void save(Order order) {
+    public void saveUnlessOlder(Order order) {
         String key = KEY_PREFIX + order.getId();
         long version = order.getVersion() == null ? 0 : order.getVersion();
         try {

@@ -21,18 +21,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/**
- * Unit tests for {@link OrderEventConsumer}.
- * <p>
- * Validates the consumer's resilience behaviors:
- * <ul>
- *   <li>Happy path: Event is processed and cached correctly.</li>
- *   <li>Null payload: Skipped without exception (no retry required).</li>
- *   <li>Null required fields: Skipped without exception.</li>
- *   <li>Invalid status: Caught as a non-retryable error, no re-throw.</li>
- *   <li>Unexpected errors (e.g., Redis failure): Re-thrown for DefaultErrorHandler retry policy and DLQ routing.</li>
- * </ul>
- */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("OrderEventConsumer — Kafka Resilience Tests")
 class OrderEventConsumerTest {
@@ -43,7 +31,6 @@ class OrderEventConsumerTest {
     @InjectMocks
     private OrderEventConsumer consumer;
 
-    // Common test fixtures
     private static final String TOPIC = "order-events";
     private static final int PARTITION = 0;
     private static final long OFFSET = 42L;
@@ -61,10 +48,6 @@ class OrderEventConsumerTest {
         );
     }
 
-    // =======================================================================
-    // HAPPY PATH
-    // =======================================================================
-
     @Nested
     @DisplayName("Happy Path")
     class HappyPath {
@@ -72,15 +55,12 @@ class OrderEventConsumerTest {
         @Test
         @DisplayName("Should process valid event and save to cache")
         void shouldProcessValidEventAndSaveToCache() {
-            // given
             OrderCreatedEvent event = validEvent();
 
-            // when
             consumer.consumeOrderCreated(event);
 
-            // then
             ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
-            verify(cachePort, times(1)).save(orderCaptor.capture());
+            verify(cachePort, times(1)).saveUnlessOlder(orderCaptor.capture());
 
             Order cached = orderCaptor.getValue();
             assertThat(cached.getId()).isEqualTo(event.orderId());
@@ -93,7 +73,6 @@ class OrderEventConsumerTest {
         @Test
         @DisplayName("Should process event with CONFIRMED status correctly")
         void shouldProcessEventWithConfirmedStatus() {
-            // given
             OrderCreatedEvent event = new OrderCreatedEvent(
                     UUID.randomUUID(), 
                     "Bob Smith", 
@@ -105,19 +84,13 @@ class OrderEventConsumerTest {
                     java.util.Collections.emptyList()
             );
 
-            // when
             consumer.consumeOrderCreated(event);
 
-            // then
             ArgumentCaptor<Order> captor = ArgumentCaptor.forClass(Order.class);
-            verify(cachePort).save(captor.capture());
+            verify(cachePort).saveUnlessOlder(captor.capture());
             assertThat(captor.getValue().getStatus()).isEqualTo(OrderStatus.CONFIRMED);
         }
     }
-
-    // =======================================================================
-    // NULL / INVALID PAYLOAD — Non-retryable
-    // =======================================================================
 
     @Nested
     @DisplayName("Null & Invalid Payload Handling (Non-Retryable)")
@@ -126,17 +99,14 @@ class OrderEventConsumerTest {
         @Test
         @DisplayName("Should skip processing when event payload is null")
         void shouldSkipWhenEventIsNull() {
-            // when
             consumer.consumeOrderCreated(null);
 
-            // then — no interaction with cache, no exception thrown
-            verify(cachePort, never()).save(any());
+            verify(cachePort, never()).saveUnlessOlder(any());
         }
 
         @Test
         @DisplayName("Should skip processing when orderId is null")
         void shouldSkipWhenOrderIdIsNull() {
-            // given
             OrderCreatedEvent event = new OrderCreatedEvent(
                     null, 
                     "Alice", 
@@ -148,17 +118,14 @@ class OrderEventConsumerTest {
                     java.util.Collections.emptyList()
             );
 
-            // when
             consumer.consumeOrderCreated(event);
 
-            // then
-            verify(cachePort, never()).save(any());
+            verify(cachePort, never()).saveUnlessOlder(any());
         }
 
         @Test
         @DisplayName("Should skip processing when customerName is null")
         void shouldSkipWhenCustomerNameIsNull() {
-            // given
             OrderCreatedEvent event = new OrderCreatedEvent(
                     UUID.randomUUID(), 
                     null, 
@@ -170,17 +137,14 @@ class OrderEventConsumerTest {
                     java.util.Collections.emptyList()
             );
 
-            // when
             consumer.consumeOrderCreated(event);
 
-            // then
-            verify(cachePort, never()).save(any());
+            verify(cachePort, never()).saveUnlessOlder(any());
         }
 
         @Test
         @DisplayName("Should skip processing when status is null")
         void shouldSkipWhenStatusIsNull() {
-            // given
             OrderCreatedEvent event = new OrderCreatedEvent(
                     UUID.randomUUID(), 
                     "Alice", 
@@ -192,17 +156,14 @@ class OrderEventConsumerTest {
                     java.util.Collections.emptyList()
             );
 
-            // when
             consumer.consumeOrderCreated(event);
 
-            // then
-            verify(cachePort, never()).save(any());
+            verify(cachePort, never()).saveUnlessOlder(any());
         }
 
         @Test
         @DisplayName("Should not throw on invalid status — non-retryable error is caught internally")
         void shouldNotThrowOnInvalidStatus() {
-            // given — "INVALID_STATUS" is not a valid OrderStatus enum value
             OrderCreatedEvent event = new OrderCreatedEvent(
                     UUID.randomUUID(), 
                     "Alice", 
@@ -214,17 +175,11 @@ class OrderEventConsumerTest {
                     java.util.Collections.emptyList()
             );
 
-            // when/then — should not throw (caught internally as non-retryable)
             consumer.consumeOrderCreated(event);
 
-            // Cache should never be written on a failed parse
-            verify(cachePort, never()).save(any());
+            verify(cachePort, never()).saveUnlessOlder(any());
         }
     }
-
-    // =======================================================================
-    // RETRYABLE ERRORS — Re-thrown for DefaultErrorHandler
-    // =======================================================================
 
     @Nested
     @DisplayName("Retryable Errors (Re-thrown for retry + DLQ)")
@@ -233,12 +188,10 @@ class OrderEventConsumerTest {
         @Test
         @DisplayName("Should re-throw RuntimeException from cache for DefaultErrorHandler to retry")
         void shouldRethrowRuntimeExceptionFromCache() {
-            // given
             OrderCreatedEvent event = validEvent();
             doThrow(new RuntimeException("Redis connection timeout"))
-                    .when(cachePort).save(any(Order.class));
+                    .when(cachePort).saveUnlessOlder(any(Order.class));
 
-            // when/then — the exception MUST propagate so DefaultErrorHandler can apply retry policy
             assertThatThrownBy(() ->
                     consumer.consumeOrderCreated(event))
                     .isInstanceOf(RuntimeException.class)
@@ -248,18 +201,16 @@ class OrderEventConsumerTest {
         @Test
         @DisplayName("Should re-throw any unexpected exception from cache save")
         void shouldRethrowUnexpectedExceptionFromCacheSave() {
-            // given
             OrderCreatedEvent event = validEvent();
             doThrow(new RuntimeException("Serialization failure"))
-                    .when(cachePort).save(any(Order.class));
+                    .when(cachePort).saveUnlessOlder(any(Order.class));
 
-            // when/then
             assertThatThrownBy(() ->
                     consumer.consumeOrderCreated(event))
                     .isInstanceOf(RuntimeException.class)
                     .hasMessageContaining("Serialization failure");
 
-            verify(cachePort, times(1)).save(any());
+            verify(cachePort, times(1)).saveUnlessOlder(any());
         }
     }
 }

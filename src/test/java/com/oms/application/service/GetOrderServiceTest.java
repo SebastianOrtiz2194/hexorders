@@ -22,10 +22,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
-/**
- * Unit tests for GetOrderService.
- * Validates order retrieval logic (Cache-Aside pattern) and status updates.
- */
 @ExtendWith(MockitoExtension.class)
 class GetOrderServiceTest {
 
@@ -51,72 +47,46 @@ class GetOrderServiceTest {
                 .build();
     }
 
-    /**
-     * Verifies that the service retrieves the order from the cache if it's available, 
-     * bypassing the repository.
-     */
     @Test
     void shouldReturnFromCacheWhenAvailable() {
-        // Arrange
         when(orderCachePort.findById(orderId)).thenReturn(Optional.of(dummyOrder));
 
-        // Act
         Order result = getOrderService.getOrderById(orderId);
 
-        // Assert
         assertEquals(dummyOrder, result);
         verify(orderCachePort, times(1)).findById(orderId);
         verifyNoInteractions(orderRepository);
     }
 
-    /**
-     * Verifies that on a cache miss, the service retrieves the order from the repository 
-     * and subsequently populates the cache.
-     */
     @Test
     void shouldReturnFromRepoAndSaveInCacheWhenCacheMiss() {
-        // Arrange
         when(orderCachePort.findById(orderId)).thenReturn(Optional.empty());
         when(orderRepository.findById(orderId)).thenReturn(Optional.of(dummyOrder));
 
-        // Act
         Order result = getOrderService.getOrderById(orderId);
 
-        // Assert
         assertEquals(dummyOrder, result);
         verify(orderCachePort, times(1)).findById(orderId);
         verify(orderRepository, times(1)).findById(orderId);
-        verify(orderCachePort, times(1)).save(dummyOrder);
+        verify(orderCachePort, times(1)).saveUnlessOlder(dummyOrder);
     }
 
-    /**
-     * Verifies that an OrderNotFoundException is thrown if the order doesn't exist 
-     * in either the cache or the repository.
-     */
     @Test
     void shouldThrowExceptionWhenOrderNotFoundInBoth() {
-        // Arrange
         when(orderCachePort.findById(orderId)).thenReturn(Optional.empty());
         when(orderRepository.findById(orderId)).thenReturn(Optional.empty());
 
-        // Act & Assert
         assertThrows(OrderNotFoundException.class, () -> getOrderService.getOrderById(orderId));
     }
 
-    /**
-     * Verifies paginated retrieval of all orders from the repository.
-     */
     @Test
     void shouldReturnAllOrdersFromRepo() {
-        // Arrange
         List<Order> orders = List.of(dummyOrder);
         PagedResult<Order> pagedResult = new PagedResult<>(orders, 0, 20, 1, 1);
         when(orderRepository.findAll(0, 20)).thenReturn(pagedResult);
 
-        // Act
         PagedResult<Order> result = getOrderService.getAllOrders(0, 20);
 
-        // Assert
         assertEquals(1, result.content().size());
         assertEquals(dummyOrder, result.content().get(0));
         verify(orderRepository, times(1)).findAll(0, 20);
