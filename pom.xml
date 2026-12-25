@@ -18,6 +18,7 @@
   <properties>
     <java.version>21</java.version>
     <org.mapstruct.version>1.5.5.Final</org.mapstruct.version>
+    <spring-boot.run.profiles>local</spring-boot.run.profiles>
   </properties>
 
   <dependencies>
@@ -221,10 +222,6 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
         <configuration>
-          <!-- Only for spring-boot:run. The packaged application has no default credentials. -->
-          <profiles>
-            <profile>local</profile>
-          </profiles>
           <excludes>
             <exclude>
               <groupId>org.projectlombok</groupId>
