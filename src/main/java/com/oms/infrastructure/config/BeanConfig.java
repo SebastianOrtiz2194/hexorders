@@ -27,16 +27,20 @@ public class BeanConfig {
             OrderEventPublisherPort orderEventPublisherPort,
             TransactionOperations transaction,
             MeterRegistry meterRegistry) {
-        CreateOrderUseCase service = new CreateOrderService(orderRepositoryPort, orderEventPublisherPort);
+        CreateOrderUseCase service = inOneTransaction(transaction,
+                new CreateOrderService(orderRepositoryPort, orderEventPublisherPort));
         Counter placed = Counter.builder("orders.placed")
                 .description("Orders stored since the application started")
                 .register(meterRegistry);
         return command -> {
-            // The order and its event are stored together or not at all.
-            Order order = transaction.execute(status -> service.createOrder(command));
+            Order order = service.createOrder(command);
             placed.increment();
             return order;
         };
+    }
+
+    private static CreateOrderUseCase inOneTransaction(TransactionOperations transaction, CreateOrderUseCase useCase) {
+        return command -> transaction.execute(status -> useCase.createOrder(command));
     }
 
     @Bean
