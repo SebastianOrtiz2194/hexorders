@@ -6,7 +6,6 @@ import org.springframework.util.Assert;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
-/** The checks run at startup and never show the rejected value, because it would end up in the log. */
 @ConfigurationProperties("oms.security")
 public record SecurityProperties(String username, String password, Jwt jwt) {
 
@@ -28,6 +27,11 @@ public record SecurityProperties(String username, String password, Jwt jwt) {
 
         public Duration timeToLive() {
             return Duration.ofMinutes(expirationMinutes);
+        }
+
+        @Override
+        public String toString() {
+            return "Jwt[issuer=" + issuer + ", expirationMinutes=" + expirationMinutes + "]";
         }
     }
 
