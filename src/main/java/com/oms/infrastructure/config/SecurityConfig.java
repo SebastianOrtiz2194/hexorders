@@ -31,16 +31,11 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 
-/**
- * The API is a stateless OAuth2 resource server: every request brings a signed JWT, which
- * {@code POST /api/v1/auth/token} issues in exchange for the credentials of the only user.
- */
 @Configuration
 @EnableWebSecurity
 @EnableConfigurationProperties(SecurityProperties.class)
 public class SecurityConfig {
 
-    /** Accepts Basic authentication as well, because Prometheus cannot renew a token. */
     @Bean
     @Order(1)
     public SecurityFilterChain actuatorSecurity(HttpSecurity http) throws Exception {
@@ -65,7 +60,6 @@ public class SecurityConfig {
 
     private static HttpSecurity stateless(HttpSecurity http) throws Exception {
         return http
-                // No cookie carries credentials, so there is nothing for CSRF to abuse.
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
@@ -76,7 +70,6 @@ public class SecurityConfig {
         return new SecretKeySpec(properties.jwt().secret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     }
 
-    /** Checks the signature, the expiration and the issuer of a token. */
     @Bean
     public JwtDecoder jwtDecoder(SecretKey jwtSecretKey, SecurityProperties properties) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)

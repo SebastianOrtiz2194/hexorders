@@ -14,13 +14,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.stream.Collectors;
 
-/**
- * Infrastructure service responsible for issuing signed JWT access tokens.
- *
- * <p>Tokens carry the username as the {@code sub} claim, the granted authorities as a
- * space-delimited {@code scope} claim (OAuth2 convention), and expire after a
- * configurable time-to-live.</p>
- */
 @Service
 public class JwtTokenService {
 
@@ -34,12 +27,6 @@ public class JwtTokenService {
         this.timeToLive = properties.jwt().timeToLive();
     }
 
-    /**
-     * Signs a new access token for an already-authenticated principal.
-     *
-     * @param authentication the verified authentication (credentials already checked)
-     * @return the compact, URL-safe serialized JWT
-     */
     public String generateToken(Authentication authentication) {
         Instant now = Instant.now();
 
@@ -59,7 +46,6 @@ public class JwtTokenService {
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 
-    /** Token lifetime in seconds, exposed for the {@code expires_in} response field. */
     public long getTimeToLiveSeconds() {
         return timeToLive.toSeconds();
     }
