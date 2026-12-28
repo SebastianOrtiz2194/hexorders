@@ -66,7 +66,8 @@ public class OrderController {
     @Operation(summary = "Get all orders", description = "Retrieves all current orders in the system with pagination and optional filtering.")
     @ApiResponse(responseCode = "200", description = "Orders returned successfully")
     public OrderDTOs.PagedResponse<OrderDTOs.OrderResponse> getAllOrders(
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "Page must be zero or greater") int page,
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "Page must be zero or greater")
+            @Max(value = 1_000_000, message = "Page cannot exceed {value}") int page,
             @RequestParam(defaultValue = "20") @Min(value = 1, message = "Size must be at least 1")
             @Max(value = 100, message = "Size cannot exceed 100") int size,
             @RequestParam(required = false) String status) {

@@ -295,6 +295,26 @@ class OrderControllerIT {
     }
 
     @Test
+    @DisplayName("GET /orders - 400 Bad Request when page exceeds 1000000")
+    void getAllOrders_withPageAboveMaximum_returns400() throws Exception {
+        for (String page : List.of("1000001", String.valueOf(Integer.MAX_VALUE))) {
+            mockMvc.perform(get(BASE_URL).param("page", page).param("size", "100"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("page"))
+                    .andExpect(jsonPath("$.errors[0].message").value("Page cannot exceed 1000000"));
+        }
+    }
+
+    @Test
+    @DisplayName("GET /orders - 200 OK with an empty list for the highest page and size")
+    void getAllOrders_atHighestPageAndSize_returns200() throws Exception {
+        mockMvc.perform(get(BASE_URL).param("page", "1000000").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentPage").value(1_000_000))
+                .andExpect(jsonPath("$.content").isEmpty());
+    }
+
+    @Test
     @DisplayName("GET /orders - results are sorted by createdAt descending")
     void getAllOrders_returnsNewestFirst() throws Exception {
         LocalDateTime now = LocalDateTime.now();
