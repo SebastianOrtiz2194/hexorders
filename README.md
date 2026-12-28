@@ -129,6 +129,7 @@ curl http://localhost:8080/api/v1/orders \
 | `items` | 1 to 100 |
 | `quantity` | 1 to 1,000,000 |
 | `unitPrice` | Above 0, up to 8 digits and 2 decimals |
+| `page`, when listing | 0 to 1,000,000 |
 | `size`, when listing | 1 to 100 |
 
 Errors use the standard [Problem Details](https://www.rfc-editor.org/rfc/rfc9457) format:
